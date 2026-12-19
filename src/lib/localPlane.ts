@@ -30,8 +30,8 @@ import { saveDueAt } from "./localSaveCadence.ts";
 import { localFrom } from "./localQuery.ts";
 import { localRpc } from "./localRpc.ts";
 import { LOCAL_TABLES, LOCAL_TABLE_SET } from "./localSchema.ts";
-import { studioFrom } from "./studioPlane.ts";
-import { bootStudioLibrary, flushStudio, onStudioChange, retargetStudioAssets, STUDIO_TABLE_SET } from "./studioLibrary.ts";
+import { setStudioProjectSource, studioFrom } from "./studioPlane.ts";
+import { adoptProjectCollections, bootStudioLibrary, flushStudio, onStudioChange, retargetStudioAssets, STUDIO_TABLE_SET } from "./studioLibrary.ts";
 import { bindProjectAccess } from "./projectAccess.ts";
 import { diag } from "./playbackDiag.ts";
 import { LocalStore, uuid, type Row, type StoreSnapshot } from "./localStore.ts";
@@ -248,6 +248,7 @@ export async function bootLocalPlane(): Promise<number> {
   holdUnstampedAssets();
   installRouter();
   await bootStudioLibrary();
+  adoptProjectCollections(localStores());
   return entries.size;
 }
 
@@ -288,6 +289,10 @@ function installRouter(): void {
       return activeLocalStore() ? localOwnerId() : null;
     },
     rpc(name: string, args: Record<string, unknown> | undefined) {
+      // Collection tallies follow the studio document, even while a project
+      // is open — otherwise the sidebar would count the project's leftover
+      // membership rows and miss the folders the library actually shows.
+      if (name === "collection_counts") return null;
       const store = activeLocalStore();
       return store ? localRpc(store, name, args ?? {}) : null;
     },
@@ -799,4 +804,5 @@ async function invokeStrictLocal<T>(cmd: string, args: Record<string, unknown>):
 }
 
 bindProjectAccess(() => localStores(), (id) => localStoreFor(id));
+setStudioProjectSource(() => localStores());
 onStudioChange((tables) => invalidateTables(tables));

@@ -168,8 +168,28 @@ export async function studioRpc(name: string, args: Record<string, unknown> = {}
       const s = stores.find((x) => x.projectId === String(args.p_project ?? ""));
       return s ? forStore(s) : ok([]);
     }
+    case "collection_counts": {
+      // Collections live in the studio document, so the tally is one pass
+      // over those memberships rather than a merge of per-project counts.
+      const assets = new Map<string, Row>();
+      for (const s of stores) {
+        for (const a of s.rows("assets")) assets.set(String(a.id), a);
+      }
+      for (const a of studioRows("studio_assets")) assets.set(String(a.id), a);
+      const buckets = new Map<string, Row>();
+      for (const link of studioRows("collection_assets")) {
+        const asset = assets.get(String(link.asset_id));
+        if (!asset) continue;
+        const hidden = !!asset.hidden;
+        const trashed = asset.deleted_at != null;
+        const key = `${link.collection_id}|${hidden}|${trashed}`;
+        const row = buckets.get(key);
+        if (row) row.n = (row.n as number) + 1;
+        else buckets.set(key, { collection_id: link.collection_id, hidden, trashed, n: 1 });
+      }
+      return ok([...buckets.values()]);
+    }
     case "asset_counts":
-    case "collection_counts":
     case "rag_chunk_counts": {
       // Merged across projects: each row is keyed on the first column
       // (kind / collection_id / document_id) plus the flags, and the counts

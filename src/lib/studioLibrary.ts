@@ -1,6 +1,6 @@
-// The studio document: prompt presets, the global Bible, and the media rows
-// those own. It is not a project. A project being open does not hide it, and
-// a project being deleted does not take it with it.
+// The studio document: prompt presets, the global Bible, library collections,
+// and the media rows those own. It is not a project. A project being open
+// does not hide it, and a project being deleted does not take it with it.
 //
 // The shape matches `studio.json` (see src-tauri/src/studio_store.rs). Writes
 // in the desktop app go through the locked Rust save, which is what bumps
@@ -19,6 +19,8 @@ export const STUDIO_TABLES = [
   "library_bible_assets",
   "bible_folders",
   "studio_assets",
+  "collections",
+  "collection_assets",
 ] as const;
 
 export type StudioTable = (typeof STUDIO_TABLES)[number];
@@ -34,6 +36,8 @@ export const STUDIO_JSON_KEYS = [
   "library_bible_assets",
   "bible_folders",
   "assets",
+  "collections",
+  "collection_assets",
 ] as const;
 
 const FILE_KEY: Record<StudioTable, string> = {
@@ -44,6 +48,8 @@ const FILE_KEY: Record<StudioTable, string> = {
   library_bible_assets: "library_bible_assets",
   bible_folders: "bible_folders",
   studio_assets: "assets",
+  collections: "collections",
+  collection_assets: "collection_assets",
 };
 
 /** Column defaults the Rust side also starts from. A test pins the keys. */
@@ -102,6 +108,15 @@ export const STUDIO_ROW_DEFAULTS: Record<string, Record<string, unknown>> = {
     tags: [],
     hidden: false,
   },
+  collections: {
+    project_id: null,
+    parent_id: null,
+    hidden: false,
+    idx: 0,
+  },
+  collection_assets: {
+    idx: 0,
+  },
 };
 
 export interface StudioDoc {
@@ -113,6 +128,8 @@ export interface StudioDoc {
   library_bible_assets: Row[];
   bible_folders: Row[];
   assets: Row[];
+  collections: Row[];
+  collection_assets: Row[];
 }
 
 export function emptyStudioDoc(): StudioDoc {
@@ -125,6 +142,8 @@ export function emptyStudioDoc(): StudioDoc {
     library_bible_assets: [],
     bible_folders: [],
     assets: [],
+    collections: [],
+    collection_assets: [],
   };
 }
 
@@ -133,11 +152,13 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 function pk(table: string, row: Row): string {
   if (table === "prompt_preset_samples") return `${row.preset_id}\0${row.asset_id}`;
   if (table === "library_bible_assets") return `${row.entry_id}\0${row.asset_id}`;
+  if (table === "collection_assets") return `${row.collection_id}\0${row.asset_id}`;
   return String(row.id ?? "");
 }
 
 function hasId(table: string): boolean {
-  return table !== "prompt_preset_samples" && table !== "library_bible_assets";
+  return table !== "prompt_preset_samples" && table !== "library_bible_assets"
+    && table !== "collection_assets";
 }
 
 function fill(table: string, raw: Row, now: string): Row {
@@ -145,10 +166,11 @@ function fill(table: string, raw: Row, now: string): Row {
   const row: Row = { ...clone(defaults), ...clone(raw) };
   if (hasId(table) && !row.id) row.id = uuid();
   if (table === "prompt_presets" || table === "library_bible_entries" || table === "studio_assets"
-      || table === "prompt_folders" || table === "bible_folders") {
+      || table === "prompt_folders" || table === "bible_folders" || table === "collections") {
     if (!row.created_at) row.created_at = now;
     row.updated_at = now;
   }
+  if (table === "collection_assets" && !row.added_at) row.added_at = now;
   if (row.tags && !Array.isArray(row.tags)) row.tags = [];
   return row;
 }
@@ -218,6 +240,15 @@ class Library {
   }
 
   remove(table: string, targets: Row[]): Row[] {
+    // Nested collection folders and memberships go with the folder, the way
+    // the project store's foreign keys already did. The media itself stays.
+    if (table === "collections") {
+      const ids = new Set(targets.map((t) => String(t.id)));
+      const kids = this.rows("collections").filter((c) => c.parent_id && ids.has(String(c.parent_id)));
+      if (kids.length) this.remove("collections", kids);
+      const links = this.rows("collection_assets").filter((l) => ids.has(String(l.collection_id)));
+      if (links.length) this.remove("collection_assets", links);
+    }
     const rows = this.rows(table);
     const drop = new Set(targets.map((t) => pk(table, t)));
     const kept = rows.filter((r) => !drop.has(pk(table, r)));
@@ -402,6 +433,36 @@ export function __resetStudioLibrary(): void {
   library.dirty = false;
   if (library["timer"]) clearTimeout(library["timer"]);
   (library as unknown as { timer: null }).timer = null;
+}
+
+/** Copy collections that still live in a project file into the studio
+ *  document. Older builds stored them per project, which made `/library`
+ *  unable to create a folder whenever no project was open. */
+export function adoptProjectCollections(
+  stores: { rows(table: string): Row[] }[],
+): number {
+  const have = new Set(studioRows("collections").map((r) => String(r.id)));
+  const haveLinks = new Set(
+    studioRows("collection_assets").map((r) => `${r.collection_id}\0${r.asset_id}`),
+  );
+  let n = 0;
+  for (const store of stores) {
+    for (const row of store.rows("collections")) {
+      const id = String(row.id ?? "");
+      if (!id || have.has(id)) continue;
+      studioInsert("collections", [row]);
+      have.add(id);
+      n += 1;
+    }
+    for (const row of store.rows("collection_assets")) {
+      const key = `${row.collection_id}\0${row.asset_id}`;
+      if (!row.collection_id || !row.asset_id || haveLinks.has(key)) continue;
+      studioInsert("collection_assets", [row]);
+      haveLinks.add(key);
+      n += 1;
+    }
+  }
+  return n;
 }
 
 /** Where a studio (or project) media object will be copied. In-memory under

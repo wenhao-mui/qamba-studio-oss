@@ -887,6 +887,7 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   const [over, setOver] = useState<string | null>(null);
   const [newColl, setNewColl] = useState<string | null>(null);          // draft name; null = closed
   const [newCollParent, setNewCollParent] = useState<string | null>(null);
+  const [collErr, setCollErr] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   /** Second click confirms. Binning is reversible and unarmed; leaving the bin
@@ -1135,10 +1136,15 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     const parentId = newCollParent;
     cancelNewColl();
     if (!name) return;
-    const c = await createCollection(name, null, parentId);
-    if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
-    reloadColls();
-    setSel({ mode: "collection", id: c.id });
+    try {
+      const c = await createCollection(name, null, parentId);
+      if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+      reloadColls();
+      setSel({ mode: "collection", id: c.id });
+      setCollErr(null);
+    } catch (e) {
+      setCollErr(`Couldn't create that folder — ${(e as Error).message}`);
+    }
   };
   const toggleExpanded = (id: string) => {
     setExpanded((prev) => {
@@ -1565,6 +1571,7 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
             </div>
           )}
           {pasteNote && <div className="ws-pastenote">{pasteNote}</div>}
+          {collErr && <div className="ws-pastenote">{collErr}</div>}
           {reuseErr && (
             <div className="mono" style={{ fontSize: 11.5, color: "var(--st-generating-ink)", padding: "0 2px" }}>
               Couldn't reuse {reuseErr}

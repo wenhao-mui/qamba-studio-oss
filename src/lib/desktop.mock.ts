@@ -659,10 +659,12 @@ export function installDesktopMock(search = window.location.search): boolean {
     studio_store_load: async () => {
       try { return JSON.parse(sessionStorage.getItem("qamba.mock.studio") ?? "null")
         ?? { revision: 0, prompt_presets: [], prompt_preset_samples: [], prompt_folders: [],
-             library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [] }; }
+             library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [],
+             collections: [], collection_assets: [] }; }
       catch {
         return { revision: 0, prompt_presets: [], prompt_preset_samples: [], prompt_folders: [],
-                 library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [] };
+                 library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [],
+                 collections: [], collection_assets: [] };
       }
     },
     studio_store_save: async (a) => {

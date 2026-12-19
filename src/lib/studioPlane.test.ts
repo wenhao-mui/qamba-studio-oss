@@ -14,8 +14,9 @@ import { STUDIO_JSON_KEYS, STUDIO_ROW_DEFAULTS, STUDIO_TABLE_SET, emptyStudioDoc
 test("an empty studio document pins the same keys the Rust file starts with", () => {
   assert.deepEqual(Object.keys(emptyStudioDoc()), [...STUDIO_JSON_KEYS]);
   assert.deepEqual(Object.keys(STUDIO_ROW_DEFAULTS).sort(), [
-    "bible_folders", "library_bible_assets", "library_bible_entries",
-    "prompt_folders", "prompt_preset_samples", "prompt_presets", "studio_assets",
+    "bible_folders", "collection_assets", "collections", "library_bible_assets",
+    "library_bible_entries", "prompt_folders", "prompt_preset_samples",
+    "prompt_presets", "studio_assets",
   ]);
   assert.equal(STUDIO_ROW_DEFAULTS.prompt_presets.kind, "video");
   assert.deepEqual(STUDIO_ROW_DEFAULTS.prompt_presets.tags, []);
@@ -25,6 +26,7 @@ test("an empty studio document pins the same keys the Rust file starts with", ()
   assert.equal(STUDIO_ROW_DEFAULTS.library_bible_assets.role, "ref");
   assert.equal(STUDIO_ROW_DEFAULTS.prompt_folders.parent_id, null);
   assert.equal(STUDIO_ROW_DEFAULTS.bible_folders.parent_id, null);
+  assert.equal(STUDIO_ROW_DEFAULTS.collections.parent_id, null);
 });
 
 test("the project router sends studio tables to the studio store first", () => {

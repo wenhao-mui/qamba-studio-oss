@@ -1,8 +1,8 @@
 //! The studio library on disk.
 //!
 //! One JSON document for every library that is not a project:
-//! prompt presets and their samples, the global Bible, and the studio-owned
-//! asset rows those point at. Media bytes sit beside it, under
+//! prompt presets and their samples, the global Bible, library collections,
+//! and the studio-owned asset rows those point at. Media bytes sit beside it, under
 //! `local/_studio/media/<b2_key>` when Preferences is local, or at
 //! `s3://<bucket>/_studio/<b2_key>` when S3 is on. The records themselves
 //! always stay in this file.
@@ -33,6 +33,8 @@ pub const STUDIO_COLLECTION_KEYS: &[&str] = &[
     "library_bible_assets",
     "bible_folders",
     "assets",
+    "collections",
+    "collection_assets",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -53,6 +55,10 @@ pub struct StudioDoc {
     pub bible_folders: Vec<Value>,
     #[serde(default)]
     pub assets: Vec<Value>,
+    #[serde(default)]
+    pub collections: Vec<Value>,
+    #[serde(default)]
+    pub collection_assets: Vec<Value>,
 }
 
 impl Default for StudioDoc {
@@ -66,6 +72,8 @@ impl Default for StudioDoc {
             library_bible_assets: Vec::new(),
             bible_folders: Vec::new(),
             assets: Vec::new(),
+            collections: Vec::new(),
+            collection_assets: Vec::new(),
         }
     }
 }
@@ -80,6 +88,8 @@ impl StudioDoc {
             "library_bible_assets" => Some(&mut self.library_bible_assets),
             "bible_folders" => Some(&mut self.bible_folders),
             "assets" => Some(&mut self.assets),
+            "collections" => Some(&mut self.collections),
+            "collection_assets" => Some(&mut self.collection_assets),
             _ => None,
         }
     }

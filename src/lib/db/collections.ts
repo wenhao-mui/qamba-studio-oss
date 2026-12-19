@@ -3,6 +3,9 @@
 // (invariant #2), so filing it costs a row and moves no bytes, and the same
 // asset can sit in as many collections as you like. A collection can also sit
 // inside another: nesting is `parent_id`, and the media still lives once.
+//
+// The folders themselves live in the studio document, not in a project, so
+// `/library` can create and fill them with no project open.
 import { supabase } from "../supabase";
 import { collectionWouldCycle } from "../collectionTree";
 import { pageThrough } from "./paging";
