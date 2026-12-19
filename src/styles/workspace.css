@@ -3121,7 +3121,23 @@ html[data-theme="light"] .ws-wizard-refs-redraw:hover:not(:disabled) {
 /* Collections + the bin. Each row is a drop target, so the whole row (not just
    its label) has to react — the button inside is only the filter. */
 .ws-libsechead { display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 8px 6px; margin-top: 4px; border-top: 1px solid var(--a06); }
+  padding: 14px 8px 6px; margin-top: 4px; border-top: 1px solid var(--a06); border-radius: 11px; }
+.ws-libsechead.over { background: rgba(90, 162, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(90, 162, 255, 0.65); }
+.ws-collcrumb { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.ws-collcrumb button { font: inherit; color: var(--mid); padding: 0 2px; border-radius: 6px; }
+.ws-collcrumb button:hover { color: var(--hi); background: var(--a05); }
+.ws-collcrumbsep { color: var(--low); padding: 0 4px; }
+.ws-libfolder { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 16px;
+  border-radius: 16px; text-align: left; color: var(--hi); background: var(--a05);
+  border: 1px solid var(--a09); }
+.ws-libfolder:hover { background: var(--a06); }
+.ws-libfolder.over { background: rgba(90, 162, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(90, 162, 255, 0.65); }
+.ws-libfolder.hidden { color: var(--st-generating-ink); }
+.ws-libfoldericon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px;
+  background: rgba(90, 162, 255, 0.12); color: var(--blue-ink); flex: 0 0 auto; }
+.ws-libfolder.hidden .ws-libfoldericon { background: rgba(232, 194, 104, 0.12); color: var(--st-generating-ink); }
+.ws-libfoldername { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13.5px; font-weight: 600; }
 .ws-libside .ws-collnew { width: auto; padding: 3px; border-radius: 8px; color: var(--blue-ink); }
 .ws-collrow { position: relative; display: flex; align-items: center; border-radius: 11px; }
 .ws-collrow.over { background: rgba(90, 162, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(90, 162, 255, 0.65); }

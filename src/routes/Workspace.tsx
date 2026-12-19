@@ -78,11 +78,12 @@ import {
 import { probedUploadMeta } from "../lib/mediaProbe";
 import {
   addToCollection, createCollection, deleteCollection, loadCollectionAssets,
-  loadCollectionCounts, loadCollections, removeFromCollection, renameCollection,
+  loadCollectionCounts, loadCollections, moveCollection, removeFromCollection, renameCollection,
   setCollectionHidden,
 } from "../lib/db/collections";
 import {
-  collectionAncestors, collectionSubtreeIds, flattenCollectionTree,
+  collectionAncestors, collectionChildren, collectionPath, collectionSubtreeIds,
+  collectionWouldCycle, flattenCollectionTree,
 } from "../lib/collectionTree";
 import { clipboardMediaFiles, isEditableTarget, pasteChord, readClipboardMedia } from "../lib/clipboardMedia";
 import { presetFromAsset, recipeFor } from "../lib/genRecipe";
@@ -1035,6 +1036,10 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   }, [busy]);   // eslint-disable-line react-hooks/exhaustive-deps
   const bytes = (assets ?? []).reduce((s, a) => s + (a.bytes ?? 0), 0);
   const collName = sel.mode === "collection" ? openColl?.name ?? "Collection" : null;
+  const collPath = sel.mode === "collection" && openColl
+    ? collectionPath(collections ?? [], openColl.id) : [];
+  const childFolders = sel.mode === "collection"
+    ? collectionChildren(collections ?? [], sel.id) : [];
   const facetKind = sel.mode === "kind" ? sel.kind : null;
 
   /* ── filing, binning, purging ─────────────────────────────────────────── */
@@ -1044,11 +1049,17 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   // the preventDefault key off.
   const carriesAsset = (e: React.DragEvent) =>
     Array.from(e.dataTransfer.types).includes("application/x-qamba-asset");
-  const dropTarget = (key: string, onAsset: (assetId: string) => Promise<void>) => ({
+  const carriesFolder = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer.types).includes("application/x-qamba-collection");
+  const dropTarget = (
+    key: string,
+    onAsset: (assetId: string) => Promise<void>,
+    onFolder?: (folderId: string) => Promise<void>,
+  ) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (!carriesAsset(e)) return;
+      if (!carriesAsset(e) && !(onFolder && carriesFolder(e))) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
+      e.dataTransfer.dropEffect = carriesFolder(e) ? "move" : "copy";
       setOver(key);
     },
     // dragleave bubbles, so crossing into the row's own button would otherwise
@@ -1060,13 +1071,26 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     onDrop: (e: React.DragEvent) => {
       e.preventDefault();
       setOver(null);
-      const id = e.dataTransfer.getData("application/x-qamba-asset");
-      if (id) void onAsset(id).then(refresh);
+      const assetId = e.dataTransfer.getData("application/x-qamba-asset");
+      if (assetId) { void onAsset(assetId).then(refresh); return; }
+      const folderId = e.dataTransfer.getData("application/x-qamba-collection");
+      if (folderId && onFolder) void onFolder(folderId);
     },
   });
+  const startFolderDrag = (e: React.DragEvent, id: string) => {
+    e.dataTransfer.setData("application/x-qamba-collection", id);
+    e.dataTransfer.effectAllowed = "move";
+  };
 
   const fileInto = async (collectionId: string, assetId: string) => {
     await addToCollection(collectionId, [assetId]);
+  };
+  const nestFolder = async (id: string, parentId: string | null) => {
+    if (id === parentId) return;
+    if (collectionWouldCycle(collections ?? [], id, parentId)) return;
+    await moveCollection(id, parentId);
+    if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+    reloadColls();
   };
   const sendToBin = async (assetId: string) => { await trashAssets([assetId]); };
   const unfile = async (assetId: string) => {
@@ -1261,7 +1285,19 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
            : sel.mode === "prompts" ? "Prompt presets"
            : sel.mode === "bible" ? "Bible library"
            : sel.mode === "project" ? "This project"
-           : collName ?? "Library"}
+           : sel.mode === "collection" && collPath.length ? (
+             <span className="ws-collcrumb">
+               <button type="button" onClick={() => setSel({ mode: "kind", kind: null })}>Library</button>
+               {collPath.map((c, i) => (
+                 <span key={c.id}>
+                   <span className="ws-collcrumbsep">/</span>
+                   {i === collPath.length - 1
+                     ? <span>{c.name}</span>
+                     : <button type="button" onClick={() => setSel({ mode: "collection", id: c.id })}>{c.name}</button>}
+                 </span>
+               ))}
+             </span>
+           ) : collName ?? "Library"}
         </span>
         {inHidden && <span className="ws-hidechip"><EyeOff size={11} />incognito</span>}
         <span className="ws-mlabel">
@@ -1300,6 +1336,12 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
                         urlFor={(x) => assetUrl(x as Asset) ?? null}
                         onClose={() => setCompare(null)} />
           </>
+        )}
+        {openColl && (
+          <button className="ws-ghost" onClick={() => startNewColl(openColl.id)}
+                  title={`New folder inside ${openColl.name}`}>
+            <FolderPlus size={13} />New folder
+          </button>
         )}
         {openColl && (
           <button className="ws-ghost" onClick={() => void toggleHidden()}
@@ -1349,7 +1391,9 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
 
           {/* Collections: drop targets first, filters second. Nested folders
               sit under their parent; a collapsed folder hides its children. */}
-          <div className="ws-libsechead">
+          <div className={"ws-libsechead" + (over === "collroot" ? " over" : "")}
+               {...dropTarget("collroot", async () => {}, (id) => nestFolder(id, null))}
+               title="Drop a folder here to move it to the top level">
             <span className="ws-mlabel">Collections</span>
             <button className="ws-collnew"
                     title={sel.mode === "collection"
@@ -1382,7 +1426,9 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
               ) : (
                 <div className={"ws-collrow" + (over === `c:${c.id}` ? " over" : "")}
                      style={{ paddingLeft: depth * 12 }}
-                     {...dropTarget(`c:${c.id}`, (id) => fileInto(c.id, id))}>
+                     draggable
+                     onDragStart={(e) => startFolderDrag(e, c.id)}
+                     {...dropTarget(`c:${c.id}`, (id) => fileInto(c.id, id), (id) => nestFolder(id, c.id))}>
                   <button className={"ws-colltwist" + (hasChildren ? "" : " leaf")}
                           title={hasChildren
                             ? (expanded.has(c.id) ? "Collapse folder" : "Expand folder")
@@ -1495,6 +1541,24 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
             </div>
           )}
           <div className="ws-libgrid">
+            {childFolders.map((c) => (
+              <button key={c.id} type="button"
+                      className={"ws-libfolder" + (over === `g:${c.id}` ? " over" : "")
+                                 + (c.hidden ? " hidden" : "")}
+                      draggable
+                      onDragStart={(e) => startFolderDrag(e, c.id)}
+                      onClick={() => setSel({ mode: "collection", id: c.id })}
+                      {...dropTarget(`g:${c.id}`, (id) => fileInto(c.id, id), (id) => nestFolder(id, c.id))}
+                      title={c.hidden
+                        ? `${c.name} is incognito — its media is out of the library, the pickers and the director's search`
+                        : `Open ${c.name} — drag media or folders onto it to file them here`}>
+                <span className="ws-libfoldericon">
+                  {c.hidden ? <EyeOff size={18} /> : <FolderOpen size={18} />}
+                </span>
+                <span className="ws-libfoldername">{c.name}</span>
+                <span className="mono">{collCounts.get(c.id) ?? 0}</span>
+              </button>
+            ))}
             {/* In-flight generations, ahead of everything that has landed —
                 the grid is ordered newest-first and these are the newest. A
                 collection or the bin holds only what already exists, so the
@@ -1665,11 +1729,11 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
               <Loader2 size={15} className="ns-spin" /> Loading media…
             </div>
           )}
-          {assets !== null && !assets.length && !busy && (
+          {assets !== null && !assets.length && !childFolders.length && !busy && (
             <div className="ws-empty">
               {sel.mode === "trash" ? "The bin is empty."
                 : sel.mode === "collection"
-                  ? `Nothing filed in ${collName} yet — open All media and drag cards onto it in the sidebar.`
+                  ? `Nothing filed in ${collName} yet — drag cards onto it, or make a nested folder.`
                     + (inHidden ? " Anything you file here leaves the library until you un-hide it." : "")
                   : sel.mode === "project"
                     ? "No media in this project yet — drop files here or generate below."
