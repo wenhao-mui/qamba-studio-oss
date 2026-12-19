@@ -281,7 +281,11 @@ async fn send(
     body: Option<Vec<u8>>,
 ) -> Result<reqwest::Response, String> {
     let payload = body.as_deref().unwrap_or(b"");
-    let hash = sha256_hex(payload);
+    let hash = if payload.is_empty() {
+        EMPTY_SHA.to_string()
+    } else {
+        sha256_hex(payload)
+    };
     let (amz, stamp) = amz_dates(now_unix());
     let mut headers = extra;
     headers.push(("host".into(), host.to_string()));
@@ -533,7 +537,7 @@ fn load_stored(app: &AppHandle) -> Result<Stored, String> {
 
 /// Settings, read from a data directory rather than an `AppHandle`, so
 /// `qamba-mcp` can follow the same local/S3 switch with the app closed.
-pub(crate) fn load_stored_from(app_data: &Path) -> Result<Stored, String> {
+fn load_stored_from(app_data: &Path) -> Result<Stored, String> {
     let path = settings_file(app_data);
     if !path.exists() {
         return Ok(Stored { mode: "local".into(), profile: String::new(), bucket: String::new(), region: String::new() });
