@@ -28,8 +28,10 @@ pub const STUDIO_OWNER: &str = "_studio";
 pub const STUDIO_COLLECTION_KEYS: &[&str] = &[
     "prompt_presets",
     "prompt_preset_samples",
+    "prompt_folders",
     "library_bible_entries",
     "library_bible_assets",
+    "bible_folders",
     "assets",
 ];
 
@@ -42,9 +44,13 @@ pub struct StudioDoc {
     #[serde(default)]
     pub prompt_preset_samples: Vec<Value>,
     #[serde(default)]
+    pub prompt_folders: Vec<Value>,
+    #[serde(default)]
     pub library_bible_entries: Vec<Value>,
     #[serde(default)]
     pub library_bible_assets: Vec<Value>,
+    #[serde(default)]
+    pub bible_folders: Vec<Value>,
     #[serde(default)]
     pub assets: Vec<Value>,
 }
@@ -55,8 +61,10 @@ impl Default for StudioDoc {
             revision: 0,
             prompt_presets: Vec::new(),
             prompt_preset_samples: Vec::new(),
+            prompt_folders: Vec::new(),
             library_bible_entries: Vec::new(),
             library_bible_assets: Vec::new(),
+            bible_folders: Vec::new(),
             assets: Vec::new(),
         }
     }
@@ -67,8 +75,10 @@ impl StudioDoc {
         match name {
             "prompt_presets" => Some(&mut self.prompt_presets),
             "prompt_preset_samples" => Some(&mut self.prompt_preset_samples),
+            "prompt_folders" => Some(&mut self.prompt_folders),
             "library_bible_entries" => Some(&mut self.library_bible_entries),
             "library_bible_assets" => Some(&mut self.library_bible_assets),
+            "bible_folders" => Some(&mut self.bible_folders),
             "assets" => Some(&mut self.assets),
             _ => None,
         }
@@ -446,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_studio_has_the_five_collections_and_revision_zero() {
+    fn an_empty_studio_has_the_library_collections_and_revision_zero() {
         let doc = StudioDoc::default();
         let v = serde_json::to_value(&doc).unwrap();
         assert_eq!(v["revision"], 0);

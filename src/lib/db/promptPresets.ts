@@ -35,6 +35,7 @@ function asPreset(row: Row): PromptPreset {
     source_job_id: (row.source_job_id ?? null) as string | null,
     source: (row.source ?? "manual") as PromptPreset["source"],
     notes: (row.notes ?? null) as string | null,
+    folder_id: (row.folder_id ?? null) as string | null,
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
   };
@@ -119,6 +120,7 @@ export async function savePromptPreset(
     source_job_id: input.source_job_id === undefined ? (existing?.source_job_id ?? null) : input.source_job_id,
     source: input.source ?? existing?.source ?? "manual",
     notes: input.notes === undefined ? (existing?.notes ?? null) : input.notes,
+    folder_id: input.folder_id === undefined ? (existing?.folder_id ?? null) : input.folder_id,
     created_at: existing?.created_at ?? now,
     updated_at: now,
   };

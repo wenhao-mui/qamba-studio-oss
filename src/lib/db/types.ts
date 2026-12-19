@@ -145,6 +145,8 @@ export interface PromptPreset {
   source_job_id: string | null;
   source: "manual" | "generated_asset" | "take" | "composer";
   notes: string | null;
+  /** Folder in the prompt library. Null or missing is the root. */
+  folder_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -161,6 +163,8 @@ export interface LibraryBibleEntry {
   tags: string[];
   source_project_id: string | null;
   source_entry_id: string | null;
+  /** Folder in the Bible library. Null or missing is the root. */
+  folder_id?: string | null;
   created_at: string;
   updated_at: string;
 }

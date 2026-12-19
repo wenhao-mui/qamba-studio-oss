@@ -14,8 +14,10 @@ import { uuid, type Row } from "./localStore.ts";
 export const STUDIO_TABLES = [
   "prompt_presets",
   "prompt_preset_samples",
+  "prompt_folders",
   "library_bible_entries",
   "library_bible_assets",
+  "bible_folders",
   "studio_assets",
 ] as const;
 
@@ -27,16 +29,20 @@ export const STUDIO_JSON_KEYS = [
   "revision",
   "prompt_presets",
   "prompt_preset_samples",
+  "prompt_folders",
   "library_bible_entries",
   "library_bible_assets",
+  "bible_folders",
   "assets",
 ] as const;
 
 const FILE_KEY: Record<StudioTable, string> = {
   prompt_presets: "prompt_presets",
   prompt_preset_samples: "prompt_preset_samples",
+  prompt_folders: "prompt_folders",
   library_bible_entries: "library_bible_entries",
   library_bible_assets: "library_bible_assets",
+  bible_folders: "bible_folders",
   studio_assets: "assets",
 };
 
@@ -44,6 +50,7 @@ const FILE_KEY: Record<StudioTable, string> = {
 export const STUDIO_ROW_DEFAULTS: Record<string, Record<string, unknown>> = {
   prompt_presets: {
     project_id: null,
+    folder_id: null,
     negative: null,
     kind: "video",
     tags: [],
@@ -59,7 +66,12 @@ export const STUDIO_ROW_DEFAULTS: Record<string, Record<string, unknown>> = {
     caption: null,
     idx: 0,
   },
+  prompt_folders: {
+    parent_id: null,
+    idx: 0,
+  },
   library_bible_entries: {
+    folder_id: null,
     summary: null,
     doc: {},
     identity_line: null,
@@ -71,6 +83,10 @@ export const STUDIO_ROW_DEFAULTS: Record<string, Record<string, unknown>> = {
   library_bible_assets: {
     role: "ref",
     slot: 0,
+  },
+  bible_folders: {
+    parent_id: null,
+    idx: 0,
   },
   studio_assets: {
     project_id: null,
@@ -92,8 +108,10 @@ export interface StudioDoc {
   revision: number;
   prompt_presets: Row[];
   prompt_preset_samples: Row[];
+  prompt_folders: Row[];
   library_bible_entries: Row[];
   library_bible_assets: Row[];
+  bible_folders: Row[];
   assets: Row[];
 }
 
@@ -102,8 +120,10 @@ export function emptyStudioDoc(): StudioDoc {
     revision: 0,
     prompt_presets: [],
     prompt_preset_samples: [],
+    prompt_folders: [],
     library_bible_entries: [],
     library_bible_assets: [],
+    bible_folders: [],
     assets: [],
   };
 }
@@ -124,7 +144,8 @@ function fill(table: string, raw: Row, now: string): Row {
   const defaults = STUDIO_ROW_DEFAULTS[table] ?? {};
   const row: Row = { ...clone(defaults), ...clone(raw) };
   if (hasId(table) && !row.id) row.id = uuid();
-  if (table === "prompt_presets" || table === "library_bible_entries" || table === "studio_assets") {
+  if (table === "prompt_presets" || table === "library_bible_entries" || table === "studio_assets"
+      || table === "prompt_folders" || table === "bible_folders") {
     if (!row.created_at) row.created_at = now;
     row.updated_at = now;
   }

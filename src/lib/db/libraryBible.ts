@@ -28,6 +28,7 @@ function asEntry(row: Row): LibraryBibleEntry {
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
     source_project_id: (row.source_project_id ?? null) as string | null,
     source_entry_id: (row.source_entry_id ?? null) as string | null,
+    folder_id: (row.folder_id ?? null) as string | null,
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
   };
@@ -91,7 +92,9 @@ async function copyAsset(asset: Row, from: string, to: string): Promise<Asset> {
   return row as Asset;
 }
 
-export async function saveEntryToLibrary(entryId: string, opts: { tags?: string[] } = {}): Promise<LibraryBibleEntry> {
+export async function saveEntryToLibrary(
+  entryId: string, opts: { tags?: string[]; folderId?: string | null } = {},
+): Promise<LibraryBibleEntry> {
   const found = findProjectEntry(entryId);
   if (!found) throw new Error("that bible entry is not in a project on this machine");
   const { store, storeId, entry } = found;
@@ -130,6 +133,7 @@ export async function saveEntryToLibrary(entryId: string, opts: { tags?: string[
     identity_line: entry.identity_line ?? null,
     voice_ref_asset_id: voiceId,
     tags: opts.tags ?? [],
+    folder_id: opts.folderId ?? null,
     source_project_id: storeId,
     source_entry_id: entryId,
   }]);

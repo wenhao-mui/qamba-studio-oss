@@ -299,10 +299,14 @@ fn save_preset(ctx: &Ctx, args: &Value) -> Result<String, String> {
         });
         if let Some(existing) = doc.prompt_presets.iter_mut().find(|p| p.get("id").and_then(|v| v.as_str()) == Some(id.as_str())) {
             let created = existing.get("created_at").cloned().unwrap_or(json!(now));
+            let folder = existing.get("folder_id").cloned().unwrap_or(Value::Null);
             *existing = row;
             existing["created_at"] = created;
             existing["updated_at"] = json!(studio_store::now_iso());
+            existing["folder_id"] = folder;
         } else {
+            let mut row = row;
+            row["folder_id"] = Value::Null;
             doc.prompt_presets.push(row);
         }
         Ok(())
@@ -552,6 +556,7 @@ fn save_bible(ctx: &Ctx, args: &Value) -> Result<String, String> {
             "identity_line": entry.get("identity_line").cloned().unwrap_or(Value::Null),
             "voice_ref_asset_id": voice_id,
             "tags": tags,
+            "folder_id": Value::Null,
             "source_project_id": project_id,
             "source_entry_id": entry_id,
             "created_at": now,
