@@ -28,7 +28,10 @@ const TABS: {
   { id: "timeline", label: "Timeline", icon: <ListVideo size={16} /> },
   { id: "storyboard", label: "Storyboard", icon: <LayoutList size={16} /> },
   { id: "bible", label: "Bible", icon: <BookOpen size={16} /> },
-  { id: "library", label: "Library", icon: <Images size={16} /> },
+  // The studio library (prompt presets and the global Bible) is not a
+  // project. `/library` already answers with none open, so this tab has to
+  // be reachable from the Projects hub as well as from inside an episode.
+  { id: "library", label: "Library", icon: <Images size={16} />, studioWide: true },
   // Which ComfyUI graph each model renders on, and which of them this machine
   // can resolve. It names checkpoint and LoRA filenames — all of them files
   // the user downloaded themselves, onto the engine they run.
@@ -274,20 +277,20 @@ export default function TopBar({
         </span>
       )}
 
-      {isProjectSelected && (
-        <nav className="ws-nav">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              className={view === t.id ? "on" : ""}
-              aria-label={t.label}
-              onClick={() => nav(base ? `${base}/${t.id}` : t.studioWide ? `/${t.id}` : "/")}
-            >
-              {t.icon}<span className="lbl">{t.label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      {/* Project tabs need an open episode. Studio-wide tabs — Library,
+          Workflows, Costs — describe the machine, so they stay on the hub. */}
+      <nav className="ws-nav">
+        {TABS.filter((t) => isProjectSelected || t.studioWide).map((t) => (
+          <button
+            key={t.id}
+            className={view === t.id ? "on" : ""}
+            aria-label={t.label}
+            onClick={() => nav(base ? `${base}/${t.id}` : t.studioWide ? `/${t.id}` : "/")}
+          >
+            {t.icon}<span className="lbl">{t.label}</span>
+          </button>
+        ))}
+      </nav>
 
       <div className="ws-top-right">
         {/* Which GPU is about to be spent. On the desktop build there are two
