@@ -3113,7 +3113,7 @@ html[data-theme="light"] .ws-wizard-refs-redraw:hover:not(:disabled) {
 .ws-refslot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .ws-libwrap { display: flex; gap: 16px; flex: 1; min-height: 0; }
-.ws-libside { width: 220px; flex: 0 0 auto; border-radius: 20px; padding: 16px; align-self: flex-start; }
+.ws-libside { width: 248px; flex: 0 0 auto; border-radius: 20px; padding: 16px; align-self: flex-start; }
 .ws-libside button { display: flex; justify-content: space-between; width: 100%; padding: 10px 12px;
   border-radius: 11px; font-size: 12.5px; color: var(--mid); }
 .ws-libside button:hover { color: var(--hi); background: var(--a05); }
@@ -3123,18 +3123,25 @@ html[data-theme="light"] .ws-wizard-refs-redraw:hover:not(:disabled) {
 .ws-libsechead { display: flex; align-items: center; justify-content: space-between;
   padding: 14px 8px 6px; margin-top: 4px; border-top: 1px solid var(--a06); }
 .ws-libside .ws-collnew { width: auto; padding: 3px; border-radius: 8px; color: var(--blue-ink); }
-.ws-collrow { position: relative; border-radius: 11px; }
+.ws-collrow { position: relative; display: flex; align-items: center; border-radius: 11px; }
 .ws-collrow.over { background: rgba(90, 162, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(90, 162, 255, 0.65); }
 .ws-collrow.over .ws-collbin, .ws-collrow.over button { color: #d7e6ff; }
 .ws-collname { display: inline-flex; align-items: center; gap: 7px; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Room for the delete affordance, which only appears on hover — a collection
-   is cheap to remake, but not by accident. */
-.ws-collrow > button:first-child { padding-right: 30px; }
-.ws-colldrop { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+.ws-libside .ws-colltwist { width: 18px; min-width: 18px; padding: 0; justify-content: center;
+  color: var(--low); flex: 0 0 auto; }
+.ws-libside .ws-colltwist.leaf { visibility: hidden; pointer-events: none; }
+.ws-libside .ws-collpick { flex: 1; min-width: 0; width: auto; padding-right: 52px; }
+/* Room for the nest and delete affordances, which only appear on hover — a
+   folder is cheap to remake, but not by accident. */
+.ws-collnest, .ws-colldrop { position: absolute; top: 50%; transform: translateY(-50%);
   width: 22px !important; height: 22px; padding: 0 !important; display: grid !important;
   place-items: center; border-radius: 7px; color: var(--low); opacity: 0; transition: opacity .12s; }
-.ws-collrow:hover .ws-colldrop, .ws-colldrop:focus-visible, .ws-colldrop.armed { opacity: 1; }
+.ws-collnest { right: 26px; }
+.ws-colldrop { right: 4px; }
+.ws-collrow:hover .ws-collnest, .ws-collrow:hover .ws-colldrop,
+.ws-collnest:focus-visible, .ws-colldrop:focus-visible, .ws-colldrop.armed { opacity: 1; }
+.ws-collnest:hover { color: var(--blue-ink); background: rgba(90, 162, 255, 0.12) !important; }
 .ws-colldrop:hover { color: var(--red-ink); background: rgba(255, 90, 90, 0.12) !important; }
 /* Armed: the next click drops the collection, so it stops hiding on blur-out. */
 .ws-colldrop.armed { color: #0a0c12; background: var(--red) !important; }

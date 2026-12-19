@@ -101,8 +101,8 @@ export interface Asset {
 export interface Collection {
   id: string;
   project_id: string | null;
-  /** Parent folder. Null (or missing on a row written before nesting) is a root. */
-  parent_id: string | null;
+  /** Parent folder. Null or missing (a row written before nesting) is a root. */
+  parent_id?: string | null;
   name: string;
   color: string | null;
   /** Incognito: everything filed here leaves the library, the pickers and the

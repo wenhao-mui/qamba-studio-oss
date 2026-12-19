@@ -5,8 +5,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
-  Bookmark, Camera, Check, Clapperboard, ClipboardPaste, Columns2, CopyPlus, Eye, EyeOff, FileText, FileUp,
-  FolderOpen, Image as ImageIcon, Loader2, Maximize2, Music,
+  Bookmark, Camera, Check, ChevronDown, ChevronRight, Clapperboard, ClipboardPaste, Columns2, CopyPlus, Eye, EyeOff, FileText, FileUp,
+  FolderOpen, FolderPlus, Image as ImageIcon, Loader2, Maximize2, Music,
   Pause, Play, Plus, RotateCcw, PictureInPicture2, SkipBack, SkipForward,
   SlidersHorizontal, Sparkles, Trash2, Tv, Upload, X,
 } from "lucide-react";
@@ -81,6 +81,9 @@ import {
   loadCollectionCounts, loadCollections, removeFromCollection, renameCollection,
   setCollectionHidden,
 } from "../lib/db/collections";
+import {
+  collectionAncestors, collectionSubtreeIds, flattenCollectionTree,
+} from "../lib/collectionTree";
 import { clipboardMediaFiles, isEditableTarget, pasteChord, readClipboardMedia } from "../lib/clipboardMedia";
 import { presetFromAsset, recipeFor } from "../lib/genRecipe";
 import { frameAtPlayhead } from "../lib/playheadFrame";
@@ -878,6 +881,8 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   /** drop target under the pointer, so the sidebar shows where a card will land */
   const [over, setOver] = useState<string | null>(null);
   const [newColl, setNewColl] = useState<string | null>(null);          // draft name; null = closed
+  const [newCollParent, setNewCollParent] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   /** Second click confirms. Binning is reversible and unarmed; leaving the bin
    *  is the only thing here that destroys bytes, so both purge paths arm. */
@@ -896,6 +901,20 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     () => loadCollections(), ["collections"]);
   const openColl = sel.mode === "collection"
     ? (collections ?? []).find((c) => c.id === sel.id) ?? null : null;
+  const collTree = useMemo(
+    () => flattenCollectionTree(collections ?? [], expanded),
+    [collections, expanded]);
+  useEffect(() => {
+    if (sel.mode !== "collection" || !collections) return;
+    const ancestors = collectionAncestors(collections, sel.id);
+    if (!ancestors.length) return;
+    setExpanded((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const a of ancestors) if (!next.has(a.id)) { next.add(a.id); changed = true; }
+      return changed ? next : prev;
+    });
+  }, [sel, collections]);
   const inHidden = !!openColl?.hidden;
   const selKey = sel.mode === "collection" ? `c:${sel.id}:${inHidden}`
     : sel.mode === "trash" ? "trash"
@@ -1060,13 +1079,28 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     if (keys.length) await deleteMedia(keys).catch((e) => console.warn("B2 purge:", e));
   };
 
+  const startNewColl = (parentId: string | null) => {
+    setNewCollParent(parentId);
+    setNewColl("");
+    if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+  };
+  const cancelNewColl = () => { setNewColl(null); setNewCollParent(null); };
   const addCollection = async () => {
     const name = (newColl ?? "").trim();
-    setNewColl(null);
+    const parentId = newCollParent;
+    cancelNewColl();
     if (!name) return;
-    const c = await createCollection(name);
+    const c = await createCollection(name, null, parentId);
+    if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
     reloadColls();
     setSel({ mode: "collection", id: c.id });
+  };
+  const toggleExpanded = (id: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   };
   const commitRename = async () => {
     const r = renaming;
@@ -1079,10 +1113,11 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     reloadColls();
     refresh();
   };
-  /** Drops the grouping, not the media — the membership rows cascade away. */
+  /** Drops the grouping and any folders nested inside it, not the media. */
   const dropCollection = async (id: string) => {
+    const gone = collectionSubtreeIds(collections ?? [], id);
     await deleteCollection(id);
-    if (sel.mode === "collection" && sel.id === id) setSel({ mode: "kind", kind: null });
+    if (sel.mode === "collection" && gone.has(sel.id)) setSel({ mode: "kind", kind: null });
     reloadColls();
     reloadCollCounts();
   };
@@ -1312,61 +1347,96 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
             </button>
           ))}
 
-          {/* Collections: drop targets first, filters second. */}
+          {/* Collections: drop targets first, filters second. Nested folders
+              sit under their parent; a collapsed folder hides its children. */}
           <div className="ws-libsechead">
             <span className="ws-mlabel">Collections</span>
-            <button className="ws-collnew" title="New collection" onClick={() => setNewColl("")}>
+            <button className="ws-collnew"
+                    title={sel.mode === "collection"
+                      ? "New folder inside this collection"
+                      : "New folder"}
+                    onClick={() => startNewColl(sel.mode === "collection" ? sel.id : null)}>
               <Plus size={12} />
             </button>
           </div>
-          {newColl !== null && (
-            <input className="ws-collinput" autoFocus value={newColl} placeholder="Collection name…"
+          {newColl !== null && newCollParent === null && (
+            <input className="ws-collinput" autoFocus value={newColl} placeholder="Folder name…"
                    onChange={(e) => setNewColl(e.target.value)}
                    onBlur={() => void addCollection()}
                    onKeyDown={(e) => {
                      if (e.key === "Enter") void addCollection();
-                     if (e.key === "Escape") setNewColl(null);
+                     if (e.key === "Escape") cancelNewColl();
                    }} />
           )}
-          {(collections ?? []).map((c) => renaming?.id === c.id ? (
-            <input key={c.id} className="ws-collinput" autoFocus value={renaming.name}
-                   onChange={(e) => setRenaming({ id: c.id, name: e.target.value })}
-                   onBlur={() => void commitRename()}
-                   onKeyDown={(e) => {
-                     if (e.key === "Enter") void commitRename();
-                     if (e.key === "Escape") setRenaming(null);
-                   }} />
-          ) : (
-            <div key={c.id} className={"ws-collrow" + (over === `c:${c.id}` ? " over" : "")}
-                 {...dropTarget(`c:${c.id}`, (id) => fileInto(c.id, id))}>
-              <button className={(sel.mode === "collection" && sel.id === c.id ? "on" : "")
-                                 + (c.hidden ? " hidden" : "")}
-                      onClick={() => setSel({ mode: "collection", id: c.id })}
-                      onDoubleClick={() => setRenaming({ id: c.id, name: c.name })}
-                      title={c.hidden
-                        ? `${c.name} is incognito — its media is out of the library, the pickers and the director's search`
-                        : "Drag media onto this collection to file it — double-click to rename"}>
-                <span className="ws-collname">
-                  {c.hidden ? <EyeOff size={12} /> : <FolderOpen size={12} />}{c.name}
-                </span>
-                <span className="mono">{collCounts.get(c.id) ?? 0}</span>
-              </button>
-              <button className={"ws-colldrop" + (armedColl === c.id ? " armed" : "")}
-                      title={armedColl === c.id
-                        ? "Click again to delete this collection — the media stays in the library"
-                        : "Delete this collection — the media stays in the library"}
-                      onClick={() => {
-                        if (armedColl !== c.id) { setArmedColl(c.id); return; }
-                        setArmedColl(null);
-                        void dropCollection(c.id);
-                      }}
-                      onBlur={() => setArmedColl((a) => (a === c.id ? null : a))}>
-                {armedColl === c.id ? <Check size={11} /> : <X size={11} />}
-              </button>
+          {collTree.map(({ collection: c, depth, hasChildren }) => (
+            <div key={c.id}>
+              {renaming?.id === c.id ? (
+                <input className="ws-collinput" autoFocus value={renaming.name}
+                       style={{ marginLeft: depth * 12 }}
+                       onChange={(e) => setRenaming({ id: c.id, name: e.target.value })}
+                       onBlur={() => void commitRename()}
+                       onKeyDown={(e) => {
+                         if (e.key === "Enter") void commitRename();
+                         if (e.key === "Escape") setRenaming(null);
+                       }} />
+              ) : (
+                <div className={"ws-collrow" + (over === `c:${c.id}` ? " over" : "")}
+                     style={{ paddingLeft: depth * 12 }}
+                     {...dropTarget(`c:${c.id}`, (id) => fileInto(c.id, id))}>
+                  <button className={"ws-colltwist" + (hasChildren ? "" : " leaf")}
+                          title={hasChildren
+                            ? (expanded.has(c.id) ? "Collapse folder" : "Expand folder")
+                            : undefined}
+                          tabIndex={hasChildren ? 0 : -1}
+                          onClick={(e) => { e.stopPropagation(); if (hasChildren) toggleExpanded(c.id); }}>
+                    {expanded.has(c.id) ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  </button>
+                  <button className={"ws-collpick"
+                                     + (sel.mode === "collection" && sel.id === c.id ? " on" : "")
+                                     + (c.hidden ? " hidden" : "")}
+                          onClick={() => setSel({ mode: "collection", id: c.id })}
+                          onDoubleClick={() => setRenaming({ id: c.id, name: c.name })}
+                          title={c.hidden
+                            ? `${c.name} is incognito — its media is out of the library, the pickers and the director's search`
+                            : "Drag media onto this folder to file it — double-click to rename"}>
+                    <span className="ws-collname">
+                      {c.hidden ? <EyeOff size={12} /> : <FolderOpen size={12} />}{c.name}
+                    </span>
+                    <span className="mono">{collCounts.get(c.id) ?? 0}</span>
+                  </button>
+                  <button className="ws-collnest"
+                          title={`New folder inside ${c.name}`}
+                          onClick={() => startNewColl(c.id)}>
+                    <FolderPlus size={11} />
+                  </button>
+                  <button className={"ws-colldrop" + (armedColl === c.id ? " armed" : "")}
+                          title={armedColl === c.id
+                            ? "Click again to delete this folder — nested folders go with it, the media stays in the library"
+                            : "Delete this folder — nested folders go with it, the media stays in the library"}
+                          onClick={() => {
+                            if (armedColl !== c.id) { setArmedColl(c.id); return; }
+                            setArmedColl(null);
+                            void dropCollection(c.id);
+                          }}
+                          onBlur={() => setArmedColl((a) => (a === c.id ? null : a))}>
+                    {armedColl === c.id ? <Check size={11} /> : <X size={11} />}
+                  </button>
+                </div>
+              )}
+              {newColl !== null && newCollParent === c.id && (
+                <input className="ws-collinput" autoFocus value={newColl} placeholder="Folder name…"
+                       style={{ marginLeft: (depth + 1) * 12 }}
+                       onChange={(e) => setNewColl(e.target.value)}
+                       onBlur={() => void addCollection()}
+                       onKeyDown={(e) => {
+                         if (e.key === "Enter") void addCollection();
+                         if (e.key === "Escape") cancelNewColl();
+                       }} />
+              )}
             </div>
           ))}
           {!(collections ?? []).length && newColl === null && (
-            <div className="ws-collhint">None yet — make one, then drag cards onto it.</div>
+            <div className="ws-collhint">None yet — make a folder, then drag cards onto it. Folders can nest.</div>
           )}
 
           <div className="ws-libsechead"><span className="ws-mlabel">Studio library</span></div>
