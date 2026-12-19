@@ -42,6 +42,7 @@ import BibleEntryModal from "../components/modals/BibleEntryModal";
 import PromptPresetDialog from "../components/modals/PromptPresetDialog";
 import LibraryImportModal from "../components/modals/LibraryImportModal";
 import { BibleLibraryPanel, PromptLibraryPanel } from "../components/shell/StudioLibraryPanels";
+import StudioFolderNav from "../components/shell/StudioFolderNav";
 import LoreImportModal from "../components/modals/LoreImportModal";
 import LoreDocModal from "../components/modals/LoreDocModal";
 import ProjectSettingsModal from "../components/modals/ProjectSettingsModal";
@@ -86,6 +87,9 @@ import {
   collectionWouldCycle, flattenCollectionTree,
 } from "../lib/collectionTree";
 import { clipboardMediaFiles, isEditableTarget, pasteChord, readClipboardMedia } from "../lib/clipboardMedia";
+import { loadPromptPresets } from "../lib/db/promptPresets";
+import { loadLibraryBible } from "../lib/db/libraryBible";
+import { folderItemId, loadStudioFolders } from "../lib/db/studioFolders";
 import { presetFromAsset, recipeFor } from "../lib/genRecipe";
 import { frameAtPlayhead } from "../lib/playheadFrame";
 import { extractAndSavePlayheadFrame } from "../lib/frameExtractor";
@@ -855,8 +859,8 @@ type LibSel =
   | { mode: "kind"; kind: string | null }
   | { mode: "collection"; id: string }
   | { mode: "trash" }
-  | { mode: "prompts" }
-  | { mode: "bible" };
+  | { mode: "prompts"; folderId: string | null }
+  | { mode: "bible"; folderId: string | null };
 
 /** Rows fetched per page — grown as the sentinel at the foot of the grid
  *  comes into view. See the IntersectionObserver effect in LibraryView. */
@@ -900,6 +904,23 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   const busy = (pending?.length ?? 0) > 0;
   const { data: collections, reload: reloadColls } = useLiveQuery(
     () => loadCollections(), ["collections"]);
+  const { data: promptFolders } = useLiveQuery(() => loadStudioFolders("prompts"), ["prompt_folders"]);
+  const { data: bibleFolders } = useLiveQuery(() => loadStudioFolders("bible"), ["bible_folders"]);
+  const { data: promptRows } = useLiveQuery(
+    () => loadPromptPresets({ projectId }), ["prompt_presets"], [projectId]);
+  const { data: bibleRows } = useLiveQuery(() => loadLibraryBible(), ["library_bible_entries"]);
+  const folderCounts = (rows: { folder_id?: string | null }[] | null | undefined) => {
+    const map = new Map<string | null, number>();
+    map.set(null, rows?.length ?? 0);
+    for (const row of rows ?? []) {
+      const id = folderItemId(row);
+      if (!id) continue;
+      map.set(id, (map.get(id) ?? 0) + 1);
+    }
+    return map;
+  };
+  const promptCounts = folderCounts(promptRows);
+  const bibleCounts = folderCounts(bibleRows);
   const openColl = sel.mode === "collection"
     ? (collections ?? []).find((c) => c.id === sel.id) ?? null : null;
   const collTree = useMemo(
@@ -920,8 +941,8 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
   const selKey = sel.mode === "collection" ? `c:${sel.id}:${inHidden}`
     : sel.mode === "trash" ? "trash"
     : sel.mode === "project" ? `p:${projectId}`
-    : sel.mode === "prompts" ? "prompts"
-    : sel.mode === "bible" ? "bible"
+    : sel.mode === "prompts" ? `prompts:${sel.folderId ?? ""}`
+    : sel.mode === "bible" ? `bible:${sel.folderId ?? ""}`
     : `k:${sel.kind ?? ""}`;
   // A project SHARED with you scopes the library to that project; your own
   // library stays your own. Without this the two merge, and "my library"
@@ -1309,7 +1330,9 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
         </span>
         <span style={{ flex: 1 }} />
         {sel.mode === "prompts" && (
-          <button className="ws-primary" onClick={() => ws.openModal({ kind: "promptPreset", projectId })}>
+          <button className="ws-primary" onClick={() => ws.openModal({
+            kind: "promptPreset", projectId, folderId: sel.folderId,
+          })}>
             <Plus size={14} /> New preset
           </button>
         )}
@@ -1486,12 +1509,14 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
           )}
 
           <div className="ws-libsechead"><span className="ws-mlabel">Studio library</span></div>
-          <button className={sel.mode === "prompts" ? "on" : ""} onClick={() => setSel({ mode: "prompts" })}>
-            <span>Prompts</span>
-          </button>
-          <button className={sel.mode === "bible" ? "on" : ""} onClick={() => setSel({ mode: "bible" })}>
-            <span>Bible library</span>
-          </button>
+          <StudioFolderNav library="prompts" label="Prompts" folders={promptFolders ?? []}
+                           counts={promptCounts} openId={sel.mode === "prompts" ? sel.folderId : null}
+                           active={sel.mode === "prompts"}
+                           onOpen={(folderId) => setSel({ mode: "prompts", folderId })} />
+          <StudioFolderNav library="bible" label="Bible library" folders={bibleFolders ?? []}
+                           counts={bibleCounts} openId={sel.mode === "bible" ? sel.folderId : null}
+                           active={sel.mode === "bible"}
+                           onOpen={(folderId) => setSel({ mode: "bible", folderId })} />
 
           <div className="ws-libsechead"><span className="ws-mlabel">Bin</span></div>
           <div className={"ws-collrow" + (over === "trash" ? " over" : "")}
@@ -1509,8 +1534,13 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
                 back to the top — which it does whenever a facet change makes
                 the list shorter — is not read as the user scrolling. */
              onScroll={(e) => { if (e.currentTarget.scrollTop > 0) setDockFolded(true); }}>
-          {sel.mode === "prompts" ? <PromptLibraryPanel projectId={projectId} />
-            : sel.mode === "bible" ? <BibleLibraryPanel projectId={projectId} /> : (
+          {sel.mode === "prompts" ? (
+            <PromptLibraryPanel projectId={projectId} folderId={sel.folderId}
+                                onOpenFolder={(folderId) => setSel({ mode: "prompts", folderId })} />
+          ) : sel.mode === "bible" ? (
+            <BibleLibraryPanel projectId={projectId} folderId={sel.folderId}
+                               onOpenFolder={(folderId) => setSel({ mode: "bible", folderId })} />
+          ) : (
           <>
           {sel.mode !== "trash" && (
             <div className="ws-droprow">
@@ -1887,7 +1917,7 @@ export default function Workspace({ view }: { view: WsView }) {
       {ws.modal?.kind === "entry" && <BibleEntryModal entryId={ws.modal.entryId} />}
       {ws.modal?.kind === "promptPreset" && (
         <PromptPresetDialog presetId={ws.modal.presetId} projectId={ws.modal.projectId}
-          draft={ws.modal.draft} sampleAssetId={ws.modal.sampleAssetId} />
+          draft={ws.modal.draft} sampleAssetId={ws.modal.sampleAssetId} folderId={ws.modal.folderId} />
       )}
       {ws.modal?.kind === "libraryImport" && (
         <LibraryImportModal projectId={ws.modal.projectId} bibleKind={ws.modal.bibleKind} />

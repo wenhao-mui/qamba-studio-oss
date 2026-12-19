@@ -14,12 +14,13 @@ import type { PromptPreset } from "../../lib/db/types";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
 export default function PromptPresetDialog({
-  presetId, projectId, draft, sampleAssetId,
+  presetId, projectId, draft, sampleAssetId, folderId,
 }: {
   presetId?: string;
   projectId?: string | null;
   draft?: Partial<PromptPreset>;
   sampleAssetId?: string;
+  folderId?: string | null;
 }) {
   const close = useWorkspaceStore((s) => s.closeModal);
   const [name, setName] = useState(draft?.name ?? "");
@@ -56,6 +57,7 @@ export default function PromptPresetDialog({
       source: draft?.source ?? "manual",
       source_asset_id: draft?.source_asset_id ?? sampleAssetId ?? null,
       source_job_id: draft?.source_job_id ?? null,
+      folder_id: draft?.folder_id ?? folderId ?? null,
     }, sampleAssetId ? [sampleAssetId] : undefined);
     setId(saved.id);
     setName(saved.name);
@@ -106,6 +108,7 @@ export default function PromptPresetDialog({
         source: draft?.source ?? "manual",
         source_asset_id: draft?.source_asset_id ?? null,
         source_job_id: draft?.source_job_id ?? null,
+        folder_id: draft?.folder_id ?? folderId ?? undefined,
       }, id ? undefined : (sampleAssetId ? [sampleAssetId] : undefined));
       setId(saved.id);
       close();

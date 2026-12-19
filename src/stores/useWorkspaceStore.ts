@@ -91,7 +91,7 @@ export type Modal =
   // refusal — "add your openai key" opens the keys tab, not the
   // engine installer.
   | { kind: "engine"; tab?: "engine" | "models" | "llm" | "speech" | "keys" | "preferences" }
-  | { kind: "promptPreset"; presetId?: string; projectId?: string | null; draft?: Partial<PromptPreset>; sampleAssetId?: string }
+  | { kind: "promptPreset"; presetId?: string; projectId?: string | null; draft?: Partial<PromptPreset>; sampleAssetId?: string; folderId?: string | null }
   | { kind: "libraryImport"; projectId: string; bibleKind?: string };
 
 interface WorkspaceState extends Persisted {
