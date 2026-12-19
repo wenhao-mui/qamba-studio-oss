@@ -9,6 +9,11 @@ rust-version = "1.77.2"
 # The binary is `qamba-studio-desktop`; the lib exists so `cargo test` can reach
 # the hardware probes without starting a window. The `_lib` suffix is Tauri's
 # own convention — on Windows a lib and a bin of the same name collide.
+# `src/bin/qamba-mcp.rs` is a second binary. Without `default-run` and
+# `mainBinaryName`, `cargo run` and the bundler can pick that helper instead
+# of the window.
+default-run = "qamba-studio-desktop"
+
 [lib]
 name = "qamba_studio_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

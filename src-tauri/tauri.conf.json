@@ -3,10 +3,12 @@
   "productName": "Qamba Studio",
   "version": "0.2.6",
   "identifier": "studio.qamba.desktop",
+  "mainBinaryName": "qamba-studio-desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "node scripts/stage_qamba_mcp.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -75,6 +77,9 @@
       "../worker/handlers/*.py": "worker/handlers/",
       "../director/knowledge/*.md": "director/knowledge/",
       "../worker/yue2_abc_tools.LICENSE": "worker/yue2_abc_tools.LICENSE"
-    }
+    },
+    "externalBin": [
+      "binaries/qamba-mcp"
+    ]
   }
 }

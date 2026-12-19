@@ -19,3 +19,6 @@ supabase/.temp/
 .pytest_cache/
 .venv/
 docs/PROMPTS.md
+# Staged by scripts/stage_qamba_mcp.mjs so the bundle can carry the MCP helper
+# next to the desktop binary. The cargo output is the source of truth.
+src-tauri/binaries/
