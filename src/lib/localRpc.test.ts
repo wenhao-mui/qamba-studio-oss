@@ -180,6 +180,29 @@ test("another project's media is not counted", async () => {
   assert.equal(by.get("render")!.live_bytes, 3_000_000);
 });
 
+test("collection_counts cross-tabs hidden and binned members and drops a dangling link", async () => {
+  const store = library();
+  const live = store.rows("assets").find((a) => a.kind === "video" && !a.deleted_at && !a.hidden)!;
+  const binned = store.rows("assets").find((a) => a.deleted_at)!;
+  const hidden = store.rows("assets").find((a) => a.hidden)!;
+  const col = store.insert("collections", [{ name: "Refs", project_id: PID }])[0];
+  store.insert("collection_assets", [
+    { collection_id: col.id, asset_id: live.id },
+    { collection_id: col.id, asset_id: binned.id },
+    { collection_id: col.id, asset_id: hidden.id },
+    { collection_id: col.id, asset_id: "gone" },
+  ]);
+  const res = await localRpc(store, "collection_counts")!;
+  assert.equal(res.error, null);
+  const rows = (res.data ?? []) as { collection_id: string; hidden: boolean; trashed: boolean; n: number }[];
+  assert.equal(rows.length, 3, "the dangling membership is not a count");
+  const n = (hiddenFlag: boolean, trashed: boolean) =>
+    rows.find((r) => r.collection_id === col.id && r.hidden === hiddenFlag && r.trashed === trashed)?.n;
+  assert.equal(n(false, false), 1);
+  assert.equal(n(false, true), 1);
+  assert.equal(n(true, false), 1);
+});
+
 test("asset_counts excludes hidden and reports live and trashed per kind", async () => {
   const store = library();
   const res = await localRpc(store, "asset_counts", { p_project: PID })!;

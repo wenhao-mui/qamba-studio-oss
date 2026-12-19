@@ -147,7 +147,7 @@ function storeHolding(table: string, id: string): LocalStore | null {
 /**
  * A stored procedure asked with no project open.
  *
- * The four the local plane implements are routed to the project that owns the
+ * The ones the local plane implements are routed to the project that owns the
  * row they name; the count RPCs are merged across every local project.
  * Anything else was one of the studio's own (accounts, visibility, the
  * orphan claim) and answers with a named refusal rather than a silent null.

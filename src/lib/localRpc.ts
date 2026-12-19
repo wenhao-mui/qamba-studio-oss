@@ -62,6 +62,8 @@ export function localRpc(
         args.p_project ? String(args.p_project) : null,
         args.p_owner ? String(args.p_owner) : null,
       ));
+    case "collection_counts":
+      return Promise.resolve(collectionCounts(store));
     default: return null;
   }
 }
@@ -90,6 +92,25 @@ function assetCounts(
     }
   }
   return ok([...byKind.values()]);
+}
+
+/** The twin of `public.collection_counts` (migration 20260818070000).
+ *  The cross-tab is unresolved on purpose: a hidden collection counts the
+ *  members a visible one must not, and that rule stays in the sidebar. */
+function collectionCounts(store: LocalStore): RpcResult<Row[]> {
+  const assets = new Map(store.rows("assets").map((a) => [String(a.id), a]));
+  const buckets = new Map<string, Row>();
+  for (const link of store.rows("collection_assets")) {
+    const asset = assets.get(String(link.asset_id));
+    if (!asset) continue;
+    const hidden = !!asset.hidden;
+    const trashed = asset.deleted_at != null;
+    const key = `${link.collection_id}|${hidden}|${trashed}`;
+    const row = buckets.get(key);
+    if (row) row.n = (row.n as number) + 1;
+    else buckets.set(key, { collection_id: link.collection_id, hidden, trashed, n: 1 });
+  }
+  return ok([...buckets.values()]);
 }
 
 /** The twin of `public.project_storage_stats` (migration 20260826120000),
