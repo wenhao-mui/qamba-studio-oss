@@ -1345,7 +1345,7 @@ export default function GenComposer({ projectId, collapsed = false, onExpand }: 
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="gd-save">
             <button type="button" className="ws-ghost" title="Save the current prompt as a studio preset"
                     onClick={() => {
                       if (!prompt.trim()) { say("Type a prompt before saving it.", true); return; }

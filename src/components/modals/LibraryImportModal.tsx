@@ -40,30 +40,32 @@ export default function LibraryImportModal({
   return (
     <ModalShell icon={<Library size={16} />} title="Add from library" onClose={close} context="Global Bible" width={560}
       footer={<span className="sum">{err ?? "Import copies the entry into this project."}</span>}>
-      <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-        {(["", "character", "environment", "prop", "style", "lore"] as const).map((k) => (
-          <button key={k || "all"} className={"ws-ghost" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>
-            {k || "All"}
-          </button>
-        ))}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 360, overflow: "auto" }}>
-        {rows.map((e) => (
-          <button key={e.id} className="ws-ghost" style={{ justifyContent: "space-between" }} onClick={() => void go(e)}>
-            <span>{e.name}</span>
-            <span className="mono">{e.kind}</span>
-          </button>
-        ))}
-        {!rows.length && <div className="ws-empty">Nothing in the library for this kind yet.</div>}
-      </div>
-      {clash && (
-        <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
-          <span>A {clash.kind} named {clash.name} is already here.</span>
-          <button className="ws-ghost" onClick={() => void go(clash, "rename")}>Rename</button>
-          <button className="ws-ghost" onClick={() => void go(clash, "replace")}>Replace</button>
-          <button className="ws-ghost" onClick={() => void go(clash, "skip")}>Skip</button>
+      <div className="ws-modal-body ns-scroll ws-libimport">
+        <div className="ws-chiprow">
+          {(["", "character", "environment", "prop", "style", "lore"] as const).map((k) => (
+            <button key={k || "all"} className={"ws-ghost" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>
+              {k || "All"}
+            </button>
+          ))}
         </div>
-      )}
+        <div className="ws-libimport-list">
+          {rows.map((e) => (
+            <button key={e.id} className="ws-ghost" style={{ justifyContent: "space-between" }} onClick={() => void go(e)}>
+              <span>{e.name}</span>
+              <span className="mono">{e.kind}</span>
+            </button>
+          ))}
+          {!rows.length && <div className="ws-empty">Nothing in the library for this kind yet.</div>}
+        </div>
+        {clash && (
+          <div className="ws-chiprow">
+            <span>A {clash.kind} named {clash.name} is already here.</span>
+            <button className="ws-ghost" onClick={() => void go(clash, "rename")}>Rename</button>
+            <button className="ws-ghost" onClick={() => void go(clash, "replace")}>Replace</button>
+            <button className="ws-ghost" onClick={() => void go(clash, "skip")}>Skip</button>
+          </div>
+        )}
+      </div>
     </ModalShell>
   );
 }

@@ -158,7 +158,7 @@ export default function QueuePopover() {
         </div>
       )}
 
-      <div className="ns-scroll" style={{ overflowY: "auto", padding: "10px 15px 15px", display: "flex", flexDirection: "column", gap: 7 }}>
+      <div className="ns-scroll" style={{ overflowY: "auto", padding: "12px 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
         {downloads.length > 0 && (
           <>
             <div className="ws-mlabel" style={{ display: "flex", alignItems: "center", gap: 6 }}>

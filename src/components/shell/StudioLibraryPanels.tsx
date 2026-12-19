@@ -31,9 +31,8 @@ export function PromptLibraryPanel({ projectId }: { projectId: string | null }) 
   useEffect(reload, [projectId, kind, tag, search]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <button className="ws-primary" onClick={() => ws.openModal({ kind: "promptPreset", projectId })}>New preset</button>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="ws-libfilters">
         <input className="ws-input" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
         <input className="ws-input" placeholder="Tag" value={tag} onChange={(e) => setTag(e.target.value)} />
         {(["", "image", "video"] as const).map((k) => (
@@ -54,25 +53,25 @@ export function PromptLibraryPanel({ projectId }: { projectId: string | null }) 
                 <span className="ws-badge">{p.kind}</span>
                 {mine.length > 1 && <span className="ws-badge" style={{ left: 8 }}>+{mine.length - 1}</span>}
               </button>
-              <div style={{ padding: "8px 10px 10px" }}>
+              <div className="ws-presetcard-body">
                 <div style={{ fontWeight: 600 }}>{p.name}</div>
                 <div className="mono" style={{ fontSize: 10.5, color: "var(--low)" }}>{p.tags.join(" · ")}</div>
               </div>
               {open === p.id && (
-                <div style={{ padding: "0 10px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div style={{ fontSize: 12.5 }}>{p.prompt}</div>
-                  <div style={{ display: "flex", gap: 6, overflow: "auto" }}>
+                <div className="ws-presetcard-open">
+                  <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{p.prompt}</div>
+                  <div style={{ display: "flex", gap: 8, overflow: "auto" }}>
                     {mine.map((s) => {
                       const u = assetUrl(s.asset);
                       const v = s.asset.kind === "video" || s.asset.kind === "render";
                       return (
-                        <div key={s.asset.id} style={{ width: 72, flex: "none" }}>
-                          {v ? <VideoPreviewThumb src={u ?? undefined} /> : u ? <img src={u} alt="" style={{ width: 72, height: 48, objectFit: "cover" }} /> : null}
+                        <div key={s.asset.id} style={{ width: 80, flex: "none" }}>
+                          {v ? <VideoPreviewThumb src={u ?? undefined} /> : u ? <img src={u} alt="" style={{ width: 80, height: 54, objectFit: "cover", borderRadius: 8 }} /> : null}
                         </div>
                       );
                     })}
                   </div>
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div className="ws-chiprow">
                     <button className="ws-ghost" onClick={() => void presetToGenPreset(p).then((g) => ws.reuseGeneration(g))}>Apply in composer</button>
                     <button className="ws-ghost" onClick={() => ws.openModal({ kind: "promptPreset", presetId: p.id, projectId, draft: p })}>Edit</button>
                     <button className="ws-ghost" onClick={() => void deletePromptPreset(p.id).then(reload)}><Trash2 size={12} /></button>
@@ -98,8 +97,8 @@ export function BibleLibraryPanel({ projectId }: { projectId: string | null }) {
   const links = studioRows("library_bible_assets");
   const assets = new Map(studioRows("studio_assets").map((a) => [String(a.id), a as Asset]));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", gap: 8 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="ws-libfilters">
         {["", "character", "environment", "prop", "style", "lore"].map((k) => (
           <button key={k || "all"} className={"ws-ghost" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{k || "All"}</button>
         ))}
@@ -118,9 +117,9 @@ export function BibleLibraryPanel({ projectId }: { projectId: string | null }) {
               <div style={{ height: 120, background: "rgba(255,255,255,.04)" }}>
                 {cover && assetUrl(cover) ? <img src={assetUrl(cover) ?? ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Film size={18} />}
               </div>
-              <div style={{ padding: 8 }}>
+              <div style={{ padding: "12px 14px 14px" }}>
                 <div style={{ fontWeight: 600 }}>{e.name}</div>
-                <div className="mono" style={{ fontSize: 10.5 }}>{e.kind}{sheet.length ? ` · ${sheet.length} refs` : ""}</div>
+                <div className="mono" style={{ fontSize: 10.5, marginTop: 4 }}>{e.kind}{sheet.length ? ` · ${sheet.length} refs` : ""}</div>
               </div>
             </div>
           );

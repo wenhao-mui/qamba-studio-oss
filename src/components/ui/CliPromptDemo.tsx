@@ -61,9 +61,11 @@ export default function CliPromptDemo() {
         </div>
       }
     >
-      <p style={{ margin: 0, color: "var(--mid)", fontSize: 13, lineHeight: 1.5 }}>
-        The button is the one on a Grok CLI model. Opening it shows the note; it does not start a render.
-      </p>
+      <div className="ws-modal-body">
+        <p style={{ margin: 0, color: "var(--mid)", fontSize: 13, lineHeight: 1.5 }}>
+          The button is the one on a Grok CLI model. Opening it shows the note; it does not start a render.
+        </p>
+      </div>
     </ModalShell>
   );
 }

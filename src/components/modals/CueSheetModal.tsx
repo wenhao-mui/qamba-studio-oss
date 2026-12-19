@@ -134,6 +134,7 @@ export default function CueSheetModal({ storyboardId, episodeId, projectId, onCl
                       {busy === "check" ? <Loader2 size={14} className="ws-spin" /> : <ListChecks size={14} />}
                       <span>Check mix</span></button>
                   </div>}>
+      <div className="ws-modal-body ns-scroll">
       {note && <p className="cs-note">{note}</p>}
       {last && (
         <p className="cs-note cs-dim">
@@ -221,6 +222,7 @@ export default function CueSheetModal({ storyboardId, episodeId, projectId, onCl
               </div>);
           })}
         </section>))}
+      </div>
     </ModalShell>
   );
 }

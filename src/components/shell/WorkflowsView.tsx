@@ -175,7 +175,7 @@ function inputSummary(n: WorkflowNode): string {
 
 const SideHead = ({ children }: { children: React.ReactNode }) => (
   <div className="mono" style={{
-    fontSize: 10.5, color: INK_MUTE, padding: "12px 4px 6px", letterSpacing: "0.04em",
+    fontSize: 10.5, color: INK_MUTE, padding: "14px 6px 8px", letterSpacing: "0.04em",
   }}>{children}</div>
 );
 
@@ -184,8 +184,8 @@ function SideItem({ on, onClick, name, sub }: {
 }) {
   return (
     <button onClick={onClick} style={{
-      display: "block", width: "100%", textAlign: "left", padding: "7px 9px",
-      borderRadius: 10, marginBottom: 2,
+      display: "block", width: "100%", textAlign: "left", padding: "10px 12px",
+      borderRadius: 10, marginBottom: 4,
       background: on ? "rgba(90,162,255,0.13)" : "transparent",
       color: on ? "var(--blue-ink)" : "var(--hi)",
     }}>

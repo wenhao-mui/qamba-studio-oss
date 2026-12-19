@@ -6,7 +6,7 @@ import ModalShell from "./ModalShell";
 import VideoPreviewThumb from "../ui/VideoPreviewThumb";
 import { assetUrl } from "../../lib/db/assets";
 import {
-  addPresetSampleFromAsset, addPresetSampleFromFile, fileKind, listPresetTags,
+  addPresetSampleFromFile, fileKind, listPresetTags,
   loadPresetSamples, removePresetSample, savePromptPreset, setPresetCover,
 } from "../../lib/db/promptPresets";
 import type { PresetSample } from "../../lib/db/promptPresets";
@@ -127,30 +127,45 @@ export default function PromptPresetDialog({
         <span className="sum">{err ?? "Samples are copied into the studio library."}</span>
         <button className="ws-primary" disabled={busy} onClick={() => void save()}>Save preset</button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}
+      <div className="ws-modal-body ns-scroll ws-presetform"
            onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
            onDrop={(e) => { e.preventDefault(); void onFiles(e.dataTransfer.files); }}>
-        <input className="ws-input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <textarea className="ws-input" rows={4} placeholder="Prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        <input className="ws-input" placeholder="Negative (optional)" value={negative ?? ""} onChange={(e) => setNegative(e.target.value)} />
-        <div style={{ display: "flex", gap: 8 }}>
-          {(["video", "image"] as const).map((k) => (
-            <button key={k} className={"ws-ghost" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{k}</button>
-          ))}
-          <button className={"ws-ghost" + (scope === "studio" ? " on" : "")} onClick={() => setScope("studio")}>Studio-wide</button>
-          {projectId && (
-            <button className={"ws-ghost" + (scope === "project" ? " on" : "")} onClick={() => setScope("project")}>This project</button>
-          )}
-        </div>
-        <div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {tags.map((t) => (
-              <button key={t} className="ws-ghost" onClick={() => setTags(tags.filter((x) => x !== t))}>
-                {t} <X size={11} />
-              </button>
+        <label className="ws-field">
+          <span className="ws-flabel">Name</span>
+          <input className="ws-input" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="ws-field">
+          <span className="ws-flabel">Prompt</span>
+          <textarea className="ws-input" rows={5} placeholder="Prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+        </label>
+        <label className="ws-field">
+          <span className="ws-flabel">Negative</span>
+          <input className="ws-input" placeholder="Negative (optional)" value={negative ?? ""} onChange={(e) => setNegative(e.target.value)} />
+        </label>
+        <div className="ws-field">
+          <span className="ws-flabel">Kind and scope</span>
+          <div className="ws-chiprow">
+            {(["video", "image"] as const).map((k) => (
+              <button key={k} type="button" className={"ws-ghost" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{k}</button>
             ))}
+            <button type="button" className={"ws-ghost" + (scope === "studio" ? " on" : "")} onClick={() => setScope("studio")}>Studio-wide</button>
+            {projectId && (
+              <button type="button" className={"ws-ghost" + (scope === "project" ? " on" : "")} onClick={() => setScope("project")}>This project</button>
+            )}
           </div>
-          <input className="ws-input" style={{ marginTop: 6 }} placeholder="Tag, then Enter"
+        </div>
+        <div className="ws-field">
+          <span className="ws-flabel">Tags</span>
+          {!!tags.length && (
+            <div className="ws-chiprow">
+              {tags.map((t) => (
+                <button key={t} type="button" className="ws-ghost" onClick={() => setTags(tags.filter((x) => x !== t))}>
+                  {t} <X size={11} />
+                </button>
+              ))}
+            </div>
+          )}
+          <input className="ws-input" placeholder="Tag, then Enter"
             value={draftTag}
             onChange={(e) => setDraftTag(e.target.value)}
             onKeyDown={(e) => {
@@ -158,35 +173,40 @@ export default function PromptPresetDialog({
               if (e.key === "Backspace" && !draftTag) setTags(tags.slice(0, -1));
             }} />
           {!!draftTag && !!suggestions.length && (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+            <div className="ws-chiprow">
               {suggestions.map((t) => (
-                <button key={t} className="ws-ghost" onClick={() => addTag(t)}>{t}</button>
+                <button key={t} type="button" className="ws-ghost" onClick={() => addTag(t)}>{t}</button>
               ))}
             </div>
           )}
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {samples.map((s) => {
-            const url = assetUrl(s.asset);
-            const video = s.asset.kind === "video" || s.asset.kind === "render";
-            return (
-              <div key={s.asset.id} style={{ width: 96 }}>
-                <div style={{ height: 72, borderRadius: 8, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
-                  {video ? <VideoPreviewThumb src={url ?? undefined} /> : url ? <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={16} />}
+        <div className="ws-field">
+          <span className="ws-flabel">Samples</span>
+          <div className="ws-presetsamples">
+            {samples.map((s) => {
+              const url = assetUrl(s.asset);
+              const video = s.asset.kind === "video" || s.asset.kind === "render";
+              return (
+                <div key={s.asset.id} className="ws-presetsample">
+                  <div className="thumb">
+                    {video ? <VideoPreviewThumb src={url ?? undefined} /> : url ? <img src={url} alt="" /> : <ImageIcon size={16} />}
+                  </div>
+                  <div className="acts">
+                    <button type="button" className="ws-ghost" onClick={() => id && void setPresetCover(id, s.asset.id).then(() => refresh(id))}>
+                      {s.role === "cover" ? "Cover" : "Set cover"}
+                    </button>
+                    <button type="button" className="ws-ghost" title="Remove sample" onClick={() => id && void removePresetSample(id, s.asset.id).then(() => refresh(id))}>
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
                 </div>
-                <button className="ws-ghost" onClick={() => id && void setPresetCover(id, s.asset.id).then(() => refresh(id))}>
-                  {s.role === "cover" ? "Cover" : "Set cover"}
-                </button>
-                <button className="ws-ghost" title="Remove sample" onClick={() => id && void removePresetSample(id, s.asset.id).then(() => refresh(id))}>
-                  <Trash2 size={11} />
-                </button>
-              </div>
-            );
-          })}
-          <label className="ws-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Upload size={13} /> Add image or video
-            <input type="file" hidden accept="image/*,video/*" multiple onChange={(e) => void onFiles(e.target.files)} />
-          </label>
+              );
+            })}
+            <label className="ws-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Upload size={13} /> Add image or video
+              <input type="file" hidden accept="image/*,video/*" multiple onChange={(e) => void onFiles(e.target.files)} />
+            </label>
+          </div>
         </div>
       </div>
     </ModalShell>

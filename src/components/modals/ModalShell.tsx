@@ -170,11 +170,41 @@ export default function ModalShell({
           {headActions && <div className="ws-modal-hacts">{headActions}</div>}
           <button className="ws-icobtn lg" onClick={close} aria-label="Close" title="Close (Esc)"><X size={16} /></button>
         </div>
-        {loading ? <ModalLoading label={loadingLabel} error={loadError} /> : children}
+        {loading ? <ModalLoading label={loadingLabel} error={loadError} />
+          : childrenHaveInset(children) ? children
+          : <div className="ws-modal-body ns-scroll">{children}</div>}
         {!loading && footer && <div className="ws-modal-foot">{footer}</div>}
       </div>
     </div>
   );
+}
+
+/** Surfaces that already inset their content from the modal edge. A child
+ *  carrying one of these, or an inline padding, is left alone; anything else
+ *  is wrapped in `.ws-modal-body` so a new dialog cannot ship flush against
+ *  the frame the way the first prompt-preset form did. */
+const INSET_CLASS = /(?:^|\s)(?:ws-modal-body|pr-tabs|pr-body|se-body|se-loadfail|ws-blockruler|ws-bs-body|btc|en-tabs|ws-modalload)(?:\s|$)/;
+
+function styleHasInset(style: unknown): boolean {
+  if (!style || typeof style !== "object") return false;
+  const s = style as React.CSSProperties;
+  return s.padding != null || s.paddingLeft != null || s.paddingRight != null
+    || s.paddingInline != null || s.paddingInlineStart != null || s.paddingInlineEnd != null;
+}
+
+function nodeHasInset(node: React.ReactNode): boolean {
+  if (!React.isValidElement(node)) return false;
+  const props = node.props as { className?: unknown; style?: unknown };
+  if (typeof props.className === "string" && INSET_CLASS.test(props.className)) return true;
+  return styleHasInset(props.style);
+}
+
+function childrenHaveInset(children: React.ReactNode): boolean {
+  let found = false;
+  React.Children.forEach(children, (child) => {
+    if (nodeHasInset(child)) found = true;
+  });
+  return found;
 }
 
 /** Flat inner card (glass panels contain flat cards, never nested glass). */

@@ -657,7 +657,7 @@ export default function CivitaiImportModal({ projectId }: { projectId?: string |
       onClose={ws.closeModal}
     >
       <div className="ws-modal-body ns-scroll" ref={bodyRef}
-           style={{ display: "flex", flexDirection: "column", gap: 12 }}
+           style={{ display: "flex", flexDirection: "column", gap: 14 }}
            onDragOver={(e) => { e.preventDefault(); setOver(true); }}
            onDragLeave={() => setOver(false)}
            onDrop={(e) => {
