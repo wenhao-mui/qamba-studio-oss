@@ -56,6 +56,35 @@ function writeTimings(rows: Row[]): void {
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** `/library` can bin or restore a card with no project open. The row still
+ *  belongs to whichever store holds it — a project, or the studio library. */
+function writeAssetRows(
+  targets: Row[],
+  write: (store: LocalStore, rows: Row[]) => Row[],
+  patch?: Row,
+): Row[] {
+  const studio: Row[] = [];
+  const byStore = new Map<LocalStore, Row[]>();
+  for (const t of targets) {
+    const id = String(t.id ?? "");
+    if (studioFind("studio_assets", id)) { studio.push(t); continue; }
+    const store = storeHolding("assets", id);
+    if (!store) continue;
+    const row = store.find("assets", id);
+    if (!row) continue;
+    const list = byStore.get(store) ?? [];
+    list.push(row);
+    byStore.set(store, list);
+  }
+  const out: Row[] = [];
+  if (studio.length) {
+    const rows = studio.map((t) => studioFind("studio_assets", String(t.id))!).filter(Boolean);
+    out.push(...(patch ? studioUpdate("studio_assets", rows, patch) : studioRemove("studio_assets", rows)));
+  }
+  for (const [store, rows] of byStore) out.push(...write(store, rows));
+  return out;
+}
+
 class StudioStore extends LocalStore {
   private timings: Row[] | null = null;
 
@@ -70,6 +99,9 @@ class StudioStore extends LocalStore {
     if (LOCAL_TABLE_SET.has(table)) {
       const out: Row[] = [];
       for (const s of projectSource()) out.push(...s.rows(table));
+      // Studio-owned uploads sit beside project media on /library, and a
+      // collection membership can point at either.
+      if (table === "assets") out.push(...studioRows("studio_assets"));
       return out;
     }
     // Anything else was the studio's cloud (pod status, accounts, shares) and
@@ -106,6 +138,7 @@ class StudioStore extends LocalStore {
 
   override update(table: string, targets: Row[], patch: Row): Row[] {
     if (STUDIO_TABLE_SET.has(table)) return studioUpdate(table, targets, patch);
+    if (table === "assets") return writeAssetRows(targets, (store, rows) => store.update("assets", rows, patch), patch);
     if (table !== "job_timings") this.refuse(table);
     for (const row of targets) Object.assign(row, clone(patch));
     writeTimings(this.rows(table));
@@ -114,6 +147,7 @@ class StudioStore extends LocalStore {
 
   override remove(table: string, targets: Row[]): Row[] {
     if (STUDIO_TABLE_SET.has(table)) return studioRemove(table, targets);
+    if (table === "assets") return writeAssetRows(targets, (store, rows) => store.remove("assets", rows));
     if (table !== "job_timings") this.refuse(table);
     const ids = new Set(targets.map((r) => r.id));
     const rows = this.rows(table);
@@ -206,6 +240,19 @@ export async function studioRpc(name: string, args: Record<string, unknown> = {}
           for (const k of ["live", "trashed", "n", "chunks", "embedded"]) {
             if (typeof row[k] === "number") acc[k] = (Number(acc[k]) || 0) + (row[k] as number);
           }
+        }
+      }
+      if (name === "asset_counts") {
+        for (const a of studioRows("studio_assets")) {
+          if (a.hidden) continue;
+          const kind = String(a.kind ?? "file");
+          const key = `kind=${kind}`;
+          const acc = merged.get(key);
+          if (a.deleted_at) {
+            if (acc) acc.trashed = (Number(acc.trashed) || 0) + 1;
+            else merged.set(key, { kind, live: 0, trashed: 1 });
+          } else if (acc) acc.live = (Number(acc.live) || 0) + 1;
+          else merged.set(key, { kind, live: 1, trashed: 0 });
         }
       }
       return ok([...merged.values()]);

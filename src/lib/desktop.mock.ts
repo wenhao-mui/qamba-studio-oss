@@ -682,6 +682,22 @@ export function installDesktopMock(search = window.location.search): boolean {
       return { revision: Number(doc.revision ?? 0) || 0, mtime_ms: Date.now(), inbox: 0 };
     },
     studio_heartbeat: async () => null,
+    studio_media_write: async (a) => {
+      const media = readMap(LS_MEDIA);
+      const k = mediaKey("_studio", a.key);
+      media[k] = a.append ? (media[k] ?? "") + String(a.data) : String(a.data);
+      writeMap(LS_MEDIA, media);
+      return Math.round((media[k].length * 3) / 4);
+    },
+    studio_media_delete: async (a) => {
+      const media = readMap(LS_MEDIA);
+      let gone = 0;
+      for (const key of (a.keys as string[]) ?? []) {
+        if (media[mediaKey("_studio", key)]) { delete media[mediaKey("_studio", key)]; gone++; }
+      }
+      writeMap(LS_MEDIA, media);
+      return gone;
+    },
 
     local_store_delete: async (a) => {
       const all = readMap(LS_ROWS);

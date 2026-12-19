@@ -31,7 +31,7 @@ import { localFrom } from "./localQuery.ts";
 import { localRpc } from "./localRpc.ts";
 import { LOCAL_TABLES, LOCAL_TABLE_SET } from "./localSchema.ts";
 import { setStudioProjectSource, studioFrom } from "./studioPlane.ts";
-import { adoptProjectCollections, bootStudioLibrary, flushStudio, onStudioChange, retargetStudioAssets, STUDIO_TABLE_SET } from "./studioLibrary.ts";
+import { adoptProjectCollections, bootStudioLibrary, flushStudio, onStudioChange, retargetStudioAssets, studioRows, STUDIO_TABLE_SET } from "./studioLibrary.ts";
 import { bindProjectAccess } from "./projectAccess.ts";
 import { diag } from "./playbackDiag.ts";
 import { LocalStore, uuid, type Row, type StoreSnapshot } from "./localStore.ts";
@@ -553,6 +553,9 @@ function keys(): Map<string, string> {
   for (const [id, e] of entries) {
     for (const row of e.store.rows("assets")) if (row.b2_key) idx.set(row.b2_key, id);
   }
+  for (const row of studioRows("studio_assets")) {
+    if (row.b2_key) idx.set(String(row.b2_key), "_studio");
+  }
   keyIndex = idx;
   return idx;
 }
@@ -674,7 +677,8 @@ export async function deleteLocalMedia(keys_: string[]): Promise<{ deleted: stri
     byProject.get(pid)!.push(key);
   }
   for (const [projectId, list] of byProject) {
-    await invoke("local_media_delete", { projectId, keys: list });
+    if (projectId === "_studio") await invoke("studio_media_delete", { keys: list });
+    else await invoke("local_media_delete", { projectId, keys: list });
     const e = entries.get(projectId);
     for (const k of list) e?.mediaKeys?.delete(k);
   }
@@ -805,4 +809,7 @@ async function invokeStrictLocal<T>(cmd: string, args: Record<string, unknown>):
 
 bindProjectAccess(() => localStores(), (id) => localStoreFor(id));
 setStudioProjectSource(() => localStores());
-onStudioChange((tables) => invalidateTables(tables));
+onStudioChange((tables) => {
+  if (tables.includes("studio_assets")) keyIndex = null;
+  invalidateTables(tables);
+});

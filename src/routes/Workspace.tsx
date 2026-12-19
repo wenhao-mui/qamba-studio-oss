@@ -75,6 +75,7 @@ import {
 } from "../lib/db/lore";
 import {
   assetUrl, deleteAssets, loadAssetCounts, loadAssets, registerAsset, restoreAssets, trashAssets,
+  uploadStudioLibraryAsset,
 } from "../lib/db/assets";
 import { probedUploadMeta } from "../lib/mediaProbe";
 import {
@@ -1190,18 +1191,35 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
     for (const file of Array.from(files)) {
       setUploading(0);
       try {
-        const key = `library/${Date.now()}_${file.name.replace(/[^\w.-]+/g, "_")}`;
-        await uploadMedia(file, key, (p: number) => setUploading(p));
-        const k = file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image";
-        const asset = await registerAsset({
-          b2_key: key, kind: k as Asset["kind"], project_id: projectId,
-          content_type: file.type, bytes: file.size, tags: ["library"],
-          ...(await probedUploadMeta(file)),   // don't wait on the pod for a length
-        });
+        let asset: Asset;
+        if (projectId) {
+          const key = `library/${Date.now()}_${file.name.replace(/[^\w.-]+/g, "_")}`;
+          await uploadMedia(file, key, (p: number) => setUploading(p));
+          const k = file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image";
+          asset = await registerAsset({
+            b2_key: key, kind: k as Asset["kind"], project_id: projectId,
+            content_type: file.type, bytes: file.size, tags: ["library"],
+            ...(await probedUploadMeta(file)),   // don't wait on the pod for a length
+          });
+          await enqueueJob({ kind: "asset_ingest", lane: "cpu", priority: 60, payload: { asset_id: asset.id } });
+        } else {
+          // `/library` answers with no project open. The file goes into the
+          // studio library rather than refusing with "open a project first".
+          setUploading(1);
+          asset = await uploadStudioLibraryAsset(file);
+          const probed = await probedUploadMeta(file);
+          if (Object.keys(probed).length) {
+            await supabase.from("studio_assets").update(probed).eq("id", asset.id);
+          }
+        }
         // Uploading while a collection is open files into it — otherwise the
         // upload lands somewhere you aren't looking and has to be dragged back.
         if (sel.mode === "collection") await addToCollection(sel.id, [asset.id]);
-        await enqueueJob({ kind: "asset_ingest", lane: "cpu", priority: 60, payload: { asset_id: asset.id } });
+        setPasteNote(null);
+      } catch (e) {
+        setPasteNote(`Upload failed — ${(e as Error).message}`);
+        setUploading(null);
+        return;
       } finally { setUploading(null); }
     }
     refresh();
@@ -1555,8 +1573,12 @@ export function LibraryView({ projectId }: { projectId: string | null }) {
                 {uploading != null
                   ? `Uploading ${Math.round(uploading * 100)}%…`
                   : sel.mode === "collection"
-                    ? `Drop or paste files to add them — they're copied into this project and filed into ${collName}`
-                    : "Drop or paste files to add them to this project — they're copied into its folder on this computer"}
+                    ? (projectId
+                      ? `Drop or paste files to add them — they're copied into this project and filed into ${collName}`
+                      : `Drop or paste files to add them — they're copied into the library and filed into ${collName}`)
+                    : (projectId
+                      ? "Drop or paste files to add them to this project — they're copied into its folder on this computer"
+                      : "Drop or paste files to add them to the library — they're copied onto this computer")}
                 <input type="file" hidden multiple onChange={(e) => onFiles(e.target.files)} />
               </label>
               {/* The button is the discoverable half; the chord anywhere over

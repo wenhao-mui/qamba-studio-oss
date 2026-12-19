@@ -381,10 +381,14 @@ export function ProjectsHarness({ fixture }: { fixture: HarnessFixture }) {
 export function LibraryHarness({ fixture }: { fixture: HarnessFixture }) {
   const { seeded, err, ready } = useSeeded(fixture);
   const ws = useWorkspaceStore();
+  const noProject = new URLSearchParams(location.search).has("noproject");
   const pid = seeded?.project.id ?? MISSING_ID;
+  useEffect(() => {
+    if (noProject && ready) setActiveLocalProject(null);
+  }, [noProject, ready]);
   return (
     <Frame label="library" err={err} ready={ready}>
-      <LibraryView projectId={pid} />
+      <LibraryView projectId={noProject ? null : pid} />
       {ws.modal?.kind === "promptPreset" && (
         <PromptPresetDialog presetId={ws.modal.presetId} projectId={ws.modal.projectId}
           draft={ws.modal.draft} sampleAssetId={ws.modal.sampleAssetId} folderId={ws.modal.folderId} />

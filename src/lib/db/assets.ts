@@ -5,6 +5,7 @@ import { mediaUrl } from "../supabase";
 import { pageThrough } from "./paging";
 import { planeIsLocal } from "../planeRouter.ts";
 import { probeElementFor, probeMediaMeta } from "../mediaProbe";
+import { mediaPort, stampStudioMeta, studioFind, studioRemove, studioUpdate } from "../studioLibrary.ts";
 import type { Asset, AssetKind, Job } from "./types";
 
 export function assetUrl(a: Pick<Asset, "b2_key"> | null | undefined): string | null {
@@ -223,8 +224,9 @@ export async function loadGenerationSource(assetId: string): Promise<{
   label: string | null;
 } | null> {
   const { data: row } = await supabase.from("assets").select("*").eq("id", assetId).single();
-  if (!row) return null;
-  const asset = row as Asset;
+  const studio = !row ? studioFind("studio_assets", assetId) : null;
+  if (!row && !studio) return null;
+  const asset = (row ?? studio) as Asset;
   const { data: jobRow } = asset.source_job_id
     ? await supabase.from("jobs").select("*").eq("id", asset.source_job_id).maybeSingle()
     : { data: null };
@@ -316,25 +318,74 @@ export async function registerAsset(a: {
 
 /** Move to the recycle bin: the row and the B2 object both stay, the asset just
  *  leaves every browse surface. Reversible by `restoreAssets`. */
+function splitStudioAssets(ids: string[]): { studio: string[]; rest: string[] } {
+  const studio: string[] = [];
+  const rest: string[] = [];
+  for (const id of ids) (studioFind("studio_assets", id) ? studio : rest).push(id);
+  return { studio, rest };
+}
+
 export async function trashAssets(ids: string[]): Promise<void> {
   if (!ids.length) return;
+  const { studio, rest } = splitStudioAssets(ids);
+  if (studio.length) {
+    const rows = studio.map((id) => studioFind("studio_assets", id)!).filter(Boolean);
+    studioUpdate("studio_assets", rows, { deleted_at: new Date().toISOString() });
+  }
+  if (!rest.length) return;
   const { error } = await supabase
-    .from("assets").update({ deleted_at: new Date().toISOString() }).in("id", ids);
+    .from("assets").update({ deleted_at: new Date().toISOString() }).in("id", rest);
   if (error) throw error;
 }
 
 export async function restoreAssets(ids: string[]): Promise<void> {
   if (!ids.length) return;
-  const { error } = await supabase.from("assets").update({ deleted_at: null }).in("id", ids);
+  const { studio, rest } = splitStudioAssets(ids);
+  if (studio.length) {
+    const rows = studio.map((id) => studioFind("studio_assets", id)!).filter(Boolean);
+    studioUpdate("studio_assets", rows, { deleted_at: null });
+  }
+  if (!rest.length) return;
+  const { error } = await supabase.from("assets").update({ deleted_at: null }).in("id", rest);
   if (error) throw error;
 }
 
 /** DB-first delete; caller purges B2 afterwards with the returned keys. */
 export async function deleteAssets(ids: string[]): Promise<string[]> {
   if (!ids.length) return [];
-  const { data, error } = await supabase.from("assets").delete().in("id", ids).select("b2_key");
+  const { studio, rest } = splitStudioAssets(ids);
+  const keys: string[] = [];
+  if (studio.length) {
+    const rows = studio.map((id) => studioFind("studio_assets", id)!).filter(Boolean);
+    studioRemove("studio_assets", rows);
+    keys.push(...rows.map((r) => String(r.b2_key)));
+  }
+  if (!rest.length) return keys;
+  const { data, error } = await supabase.from("assets").delete().in("id", rest).select("b2_key");
   if (error) throw error;
-  return (data ?? []).map((r: { b2_key: string }) => r.b2_key);
+  keys.push(...(data ?? []).map((r: { b2_key: string }) => r.b2_key));
+  return keys;
+}
+
+/** Copy a file into the studio library and register it there. Used when
+ *  `/library` is open with no project — media still has to land somewhere. */
+export async function uploadStudioLibraryAsset(file: File): Promise<Asset> {
+  const kind = file.type.startsWith("video") ? "video"
+    : file.type.startsWith("audio") ? "audio" : "image";
+  const key = `library/${Date.now()}_${file.name.replace(/[^\w.-]+/g, "_")}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  await mediaPort().writeBytes("_studio", key, bytes);
+  const { data, error } = await supabase.from("studio_assets").insert({
+    kind,
+    b2_key: key,
+    content_type: file.type || null,
+    bytes: file.size,
+    origin: "uploaded",
+    tags: ["library"],
+    meta: stampStudioMeta({ original_name: file.name }, key),
+  }).select().single();
+  if (error) throw error;
+  return data as Asset;
 }
 
 /**
