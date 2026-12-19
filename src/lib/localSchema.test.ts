@@ -78,6 +78,9 @@ test("the delete actions the local store implements are the ones declared", () =
     "a deleted take must not leave every block pointing at a row that is gone");
   assert.equal(of("clips", "asset_id")?.onDelete, "restrict",
     "deleting an asset a clip still plays is refused, not cascaded");
+  assert.equal(of("collections", "parent_id")?.parent, "collections");
+  assert.equal(of("collections", "parent_id")?.onDelete, "cascade",
+    "deleting a folder takes its nested folders with it");
 });
 
 test("no foreign key points out of the local plane", () => {

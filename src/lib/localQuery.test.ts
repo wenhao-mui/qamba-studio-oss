@@ -218,6 +218,21 @@ test("delete cascades, nulls and refuses exactly as the foreign keys say", async
   const refused = await from(s, "assets").delete().eq("id", asset.id);
   assert.equal(refused.error?.code, "23503", "a clip still points at it — RESTRICT");
   assert.equal((await from(s, "assets").select("id")).data.length, 1, "and nothing was removed");
+
+  const root = (await from(s, "collections").insert({ name: "Refs", project_id: PROJECT }).select().single()).data;
+  const child = (await from(s, "collections")
+    .insert({ name: "Plates", project_id: PROJECT, parent_id: root.id }).select().single()).data;
+  const nested = (await from(s, "collections")
+    .insert({ name: "Night", project_id: PROJECT, parent_id: child.id }).select().single()).data;
+  const filed = (await from(s, "assets").insert({ b2_key: "plate.png", kind: "image" }).select().single()).data;
+  await from(s, "collection_assets").insert({ collection_id: nested.id, asset_id: filed.id });
+  await from(s, "collections").delete().eq("id", root.id);
+  assert.equal((await from(s, "collections").select("id")).data.length, 0,
+    "nested folders cascade with their parent");
+  assert.equal((await from(s, "collection_assets").select("asset_id")).data.length, 0,
+    "memberships cascade with the nested folder");
+  assert.equal((await from(s, "assets").select("id").eq("id", filed.id)).data.length, 1,
+    "unfiling is not deleting — the media stays");
 });
 
 test("delete count is what deleteProject checks", async () => {

@@ -885,6 +885,11 @@ export const FOREIGN_KEYS: Readonly<Record<string, readonly {
   ],
   "collections": [
     {
+      "column": "parent_id",
+      "parent": "collections",
+      "onDelete": "cascade"
+    },
+    {
       "column": "project_id",
       "parent": "projects",
       "onDelete": "cascade"
