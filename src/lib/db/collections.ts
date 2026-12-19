@@ -1,8 +1,10 @@
 // Library collections: user-made groupings of registry rows, filled by dragging
 // cards onto them. Membership only — an asset lives once, in `assets`
 // (invariant #2), so filing it costs a row and moves no bytes, and the same
-// asset can sit in as many collections as you like.
+// asset can sit in as many collections as you like. A collection can also sit
+// inside another: nesting is `parent_id`, and the media still lives once.
 import { supabase } from "../supabase";
+import { collectionWouldCycle } from "../collectionTree";
 import { pageThrough } from "./paging";
 import type { Asset, Collection } from "./types";
 
@@ -14,13 +16,31 @@ export async function loadCollections(_projectId?: string | null): Promise<Colle
   return (data ?? []) as Collection[];
 }
 
-export async function createCollection(name: string, projectId?: string | null): Promise<Collection> {
+export async function createCollection(
+  name: string, projectId?: string | null, parentId?: string | null,
+): Promise<Collection> {
   const { data, error } = await supabase
     .from("collections")
-    .insert({ name: name.trim() || "Untitled", project_id: projectId ?? null })
+    .insert({
+      name: name.trim() || "Untitled",
+      project_id: projectId ?? null,
+      parent_id: parentId ?? null,
+    })
     .select().single();
   if (error) throw error;
   return data as Collection;
+}
+
+/** Reparent a folder. A null parent makes it a root. Refuses a move that
+ *  would nest a folder inside itself or one of its descendants. */
+export async function moveCollection(id: string, parentId: string | null): Promise<void> {
+  const all = await loadCollections();
+  if (collectionWouldCycle(all, id, parentId)) {
+    throw new Error("A folder cannot sit inside itself.");
+  }
+  const { error } = await supabase.from("collections")
+    .update({ parent_id: parentId }).eq("id", id);
+  if (error) throw error;
 }
 
 export async function renameCollection(id: string, name: string): Promise<void> {
@@ -36,9 +56,10 @@ export async function setCollectionHidden(id: string, hidden: boolean): Promise<
   if (error) throw error;
 }
 
-/** Drops the collection only. Its assets are untouched — unfiling is not
- *  deleting, and the membership rows cascade away on their own. Dropping a
- *  hidden collection un-hides what was in it (nothing else conceals it). */
+/** Drops the collection and any folders nested inside it. Assets are
+ *  untouched — unfiling is not deleting, and the membership rows cascade
+ *  away on their own. Dropping a hidden collection un-hides what was in it
+ *  (nothing else conceals it). */
 export async function deleteCollection(id: string): Promise<void> {
   const { error } = await supabase.from("collections").delete().eq("id", id);
   if (error) throw error;
