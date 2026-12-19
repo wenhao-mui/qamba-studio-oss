@@ -33,6 +33,8 @@ import NewProjectModal from "../modals/NewProjectModal";
 import { ProjectsView } from "../shell/ProjectsView";
 import { BibleView, LibraryView } from "../../routes/Workspace";
 import ProjectSettingsModal from "../modals/ProjectSettingsModal";
+import PromptPresetDialog from "../modals/PromptPresetDialog";
+import LibraryImportModal from "../modals/LibraryImportModal";
 import { useWorkspaceStore, type PanelKind } from "../../stores/useWorkspaceStore";
 import { useTimelineStore } from "../../stores/useTimelineStore";
 import { supabase } from "../../lib/supabase";
@@ -378,9 +380,18 @@ export function ProjectsHarness({ fixture }: { fixture: HarnessFixture }) {
 /** The library grid (COSTU-23 grouping) scoped to the fixture project. */
 export function LibraryHarness({ fixture }: { fixture: HarnessFixture }) {
   const { seeded, err, ready } = useSeeded(fixture);
+  const ws = useWorkspaceStore();
+  const pid = seeded?.project.id ?? MISSING_ID;
   return (
     <Frame label="library" err={err} ready={ready}>
-      <LibraryView projectId={seeded?.project.id ?? MISSING_ID} />
+      <LibraryView projectId={pid} />
+      {ws.modal?.kind === "promptPreset" && (
+        <PromptPresetDialog presetId={ws.modal.presetId} projectId={ws.modal.projectId}
+          draft={ws.modal.draft} sampleAssetId={ws.modal.sampleAssetId} folderId={ws.modal.folderId} />
+      )}
+      {ws.modal?.kind === "libraryImport" && (
+        <LibraryImportModal projectId={ws.modal.projectId} bibleKind={ws.modal.bibleKind} />
+      )}
     </Frame>
   );
 }

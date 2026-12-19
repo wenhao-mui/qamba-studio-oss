@@ -656,6 +656,31 @@ export function installDesktopMock(search = window.location.search): boolean {
     // `convertFileSrc`, which this bridge answers with the data URL it is
     // holding — so the harness keeps rendering local media.
     local_media_origin: async () => null,
+    studio_store_load: async () => {
+      try { return JSON.parse(sessionStorage.getItem("qamba.mock.studio") ?? "null")
+        ?? { revision: 0, prompt_presets: [], prompt_preset_samples: [], prompt_folders: [],
+             library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [] }; }
+      catch {
+        return { revision: 0, prompt_presets: [], prompt_preset_samples: [], prompt_folders: [],
+                 library_bible_entries: [], library_bible_assets: [], bible_folders: [], assets: [] };
+      }
+    },
+    studio_store_save: async (a) => {
+      const incoming = (a.doc ?? {}) as Record<string, unknown>;
+      const base = Number(a.baseRevision ?? 0) || 0;
+      const current = await commands.studio_store_load({});
+      const rev = Number((current as { revision?: number }).revision ?? 0) || 0;
+      if (rev !== base) throw new Error("revision-conflict");
+      const saved = { ...incoming, revision: rev + 1 };
+      sessionStorage.setItem("qamba.mock.studio", JSON.stringify(saved));
+      return saved;
+    },
+    studio_store_stat: async () => {
+      const doc = await commands.studio_store_load({}) as { revision?: number };
+      return { revision: Number(doc.revision ?? 0) || 0, mtime_ms: Date.now(), inbox: 0 };
+    },
+    studio_heartbeat: async () => null,
+
     local_store_delete: async (a) => {
       const all = readMap(LS_ROWS);
       delete all[String(a.projectId)];
